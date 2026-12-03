@@ -12,15 +12,18 @@ import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { GlassChrome } from '../components/GlassChrome';
 import { ScreenBackground } from '../components/ScreenBackground';
-import { SAMPLE_PRODUCTS } from '../data/mockData';
 import { useAppState } from '../state/AppContext';
-import { COLORS, RADII, SPACING } from '../theme/tokens';
+import { useTheme, useThemedStyles } from '../context/ThemeContext';
+import { RADII, SPACING, ThemeColors } from '../theme/tokens';
 
 export default function SmartScanScreen() {
+  const { colors: COLORS } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { openModal } = useAppState();
+  const { openModal, storeProducts } = useAppState();
 
   const [permission, requestPermission] = useCameraPermissions();
   const [zoom, setZoom] = useState(1.0);
@@ -42,9 +45,9 @@ export default function SmartScanScreen() {
       () => {}
     );
     const match =
-      SAMPLE_PRODUCTS.find(
+      storeProducts.find(
         (p) => p.sku === data || p.imei === data || data.includes(p.brand)
-      ) ?? SAMPLE_PRODUCTS[0];
+      ) ?? storeProducts[0];
     openModal({ type: 'scanned-product', product: match });
   };
 
@@ -54,8 +57,8 @@ export default function SmartScanScreen() {
       mediaTypes: ['images'],
       quality: 0.8,
     });
-    if (!result.canceled && result.assets.length > 0) {
-      openModal({ type: 'scanned-product', product: SAMPLE_PRODUCTS[0] });
+    if (!result.canceled && result.assets.length > 0 && storeProducts[0]) {
+      openModal({ type: 'scanned-product', product: storeProducts[0] });
     }
   };
 
@@ -63,7 +66,9 @@ export default function SmartScanScreen() {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
       () => {}
     );
-    openModal({ type: 'scanned-product', product: SAMPLE_PRODUCTS[0] });
+    if (storeProducts[0]) {
+      openModal({ type: 'scanned-product', product: storeProducts[0] });
+    }
   };
 
   const cameraZoomNormalized = (zoom - 1.0) / 2.0;
@@ -87,6 +92,7 @@ export default function SmartScanScreen() {
             onPress={() => router.back()}
             accessibilityLabel="Close scanner"
           >
+            <GlassChrome tone="dark" intensity={56} />
             <Ionicons name="chevron-back" size={20} color="#FFFFFF" />
           </TouchableOpacity>
           <View style={styles.headerTitles}>
@@ -102,6 +108,11 @@ export default function SmartScanScreen() {
             }}
             accessibilityLabel="Toggle flash"
           >
+            <GlassChrome
+              tone="dark"
+              intensity={56}
+              tintColor={flashOn ? COLORS.scanAccentSoft : undefined}
+            />
             <Ionicons
               name={flashOn ? 'flash' : 'flash-off-outline'}
               size={19}
@@ -195,6 +206,7 @@ export default function SmartScanScreen() {
               style={[styles.hudPill, styles.zoomStepBtn]}
               onPress={() => adjustZoom(-0.5)}
             >
+              <GlassChrome tone="dark" intensity={56} />
               <Ionicons name="remove" size={18} color="#FFFFFF" />
             </TouchableOpacity>
 
@@ -207,6 +219,7 @@ export default function SmartScanScreen() {
               style={[styles.hudPill, styles.zoomStepBtn]}
               onPress={() => adjustZoom(0.5)}
             >
+              <GlassChrome tone="dark" intensity={56} />
               <Ionicons name="add" size={18} color="#FFFFFF" />
             </TouchableOpacity>
 
@@ -215,6 +228,7 @@ export default function SmartScanScreen() {
               style={[styles.hudPill, styles.autoBtn]}
               onPress={() => setAutoFocus((v) => !v)}
             >
+              <GlassChrome tone="dark" intensity={56} />
               <Ionicons
                 name="aperture-outline"
                 size={16}
@@ -230,6 +244,7 @@ export default function SmartScanScreen() {
               style={[styles.hudPill, styles.photoBtn]}
               onPress={handlePickFromPhoto}
             >
+              <GlassChrome tone="dark" intensity={56} />
               <Ionicons name="image-outline" size={16} color="#FFFFFF" />
               <Text style={styles.pillText}>Photo</Text>
             </TouchableOpacity>
@@ -252,7 +267,8 @@ export default function SmartScanScreen() {
 const CORNER_SIZE = 28;
 const CORNER_THICKNESS = 3.5;
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) =>
+  StyleSheet.create({
   container: {
     flex: 1,
     paddingHorizontal: SPACING.lg,
@@ -268,11 +284,12 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: RADII.md,
-    backgroundColor: COLORS.scanSurface,
+    backgroundColor: 'transparent',
     borderWidth: 1,
     borderColor: COLORS.scanBorder,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
   hudCircleActive: {
     borderColor: COLORS.scanBracket,
@@ -434,13 +451,14 @@ const styles = StyleSheet.create({
   hudPill: {
     height: 46,
     borderRadius: RADII.md,
-    backgroundColor: COLORS.scanSurface,
+    backgroundColor: 'transparent',
     borderWidth: 1,
     borderColor: COLORS.scanBorder,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+    overflow: 'hidden',
   },
   zoomStepBtn: {
     width: 44,

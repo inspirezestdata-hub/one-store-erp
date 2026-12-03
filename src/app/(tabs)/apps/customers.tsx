@@ -14,9 +14,12 @@ import { SurfaceCard } from '../../../components/SurfaceCard';
 import { SearchField } from '../../../components/SearchField';
 import { AppButton } from '../../../components/AppButton';
 import { useAppState } from '../../../state/AppContext';
-import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../../theme/tokens';
+import { useTheme, useThemedStyles } from '../../../context/ThemeContext';
+import { RADII, SPACING, ThemeColors, ThemeTypography } from '../../../theme/tokens';
 
 export default function CustomerDirectoryScreen() {
+  const { colors: COLORS, typography: TYPOGRAPHY } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const { customerProfiles } = useAppState();
   const [query, setQuery] = useState('');
@@ -162,7 +165,8 @@ export default function CustomerDirectoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors, TYPOGRAPHY: ThemeTypography) =>
+  StyleSheet.create({
   searchField: {
     marginBottom: SPACING.md,
   },

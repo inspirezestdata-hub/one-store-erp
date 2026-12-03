@@ -24,11 +24,14 @@ import {
   getPrimaryRoleLabel,
   isToolPermitted,
 } from '../../constants/permissions';
-import { COLORS, RADII, SHADOWS, SPACING, TYPOGRAPHY } from '../../theme/tokens';
+import { useTheme, useThemedStyles } from '../../context/ThemeContext';
+import { RADII, SHADOWS, SPACING, ThemeColors, ThemeTypography } from '../../theme/tokens';
 
 export default function HomeScreen() {
+  const { colors: COLORS, typography: TYPOGRAPHY } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
-  const { staffProfile, isSuperAdmin, hasFeature } = useAuth();
+  const { staffProfile, isSuperAdmin, isAdminOrOwner, hasFeature } = useAuth();
   const {
     punchedIn,
     punchInTime,
@@ -202,7 +205,7 @@ export default function HomeScreen() {
               <View style={styles.ownerManageLeft}>
                 <Ionicons name="people" size={16} color={COLORS.purple} />
                 <Text style={styles.ownerManageText}>
-                  Team &amp; Role Management · Admins, Staff &amp; Sub-Roles
+                  Team &amp; Role Management · Admins, Staff, Sub-Roles &amp; Branches
                 </Text>
               </View>
               <Ionicons
@@ -212,11 +215,33 @@ export default function HomeScreen() {
               />
             </TouchableOpacity>
           )}
+          {!isSuperAdmin && isAdminOrOwner && (
+            <TouchableOpacity
+              activeOpacity={0.8}
+              style={[styles.ownerManageFooter, styles.adminManageFooter]}
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {});
+                router.push('/apps/branches');
+              }}
+            >
+              <View style={styles.ownerManageLeft}>
+                <Ionicons name="business" size={16} color={COLORS.blue} />
+                <Text style={[styles.ownerManageText, styles.adminManageText]}>
+                  Manage Store Branches · Address, Map Pin &amp; Rename
+                </Text>
+              </View>
+              <Ionicons
+                name="chevron-forward"
+                size={15}
+                color={COLORS.blue}
+              />
+            </TouchableOpacity>
+          )}
         </SurfaceCard>
       )}
 
-      {/* Shift & Attendance Card */}
-      {hasFeature('attendance') && (
+      {/* Shift & Attendance Card (hidden for Super Admin / Owner) */}
+      {!isSuperAdmin && hasFeature('attendance') && (
         <SurfaceCard style={styles.attendanceCard} noPadding>
           <View style={styles.attendanceInner}>
             <TouchableOpacity
@@ -564,7 +589,8 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors, TYPOGRAPHY: ThemeTypography) =>
+  StyleSheet.create({
   scrollContent: {
     gap: SPACING.md,
   },
@@ -611,6 +637,13 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '700',
     color: COLORS.purple,
+  },
+  adminManageFooter: {
+    backgroundColor: COLORS.blueSoft,
+    borderTopColor: COLORS.blueBorder,
+  },
+  adminManageText: {
+    color: COLORS.blue,
   },
   attendanceCard: {
     borderRadius: RADII.lg,

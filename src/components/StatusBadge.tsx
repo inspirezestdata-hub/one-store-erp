@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { COLORS, RADII } from '../theme/tokens';
+import { useTheme } from '../context/ThemeContext';
+import { RADII } from '../theme/tokens';
 
 export type StatusBadgeTone =
   | 'success'
@@ -17,55 +18,56 @@ interface StatusBadgeProps {
   style?: StyleProp<ViewStyle>;
 }
 
-const TONE_MAP: Record<
-  StatusBadgeTone,
-  { bg: string; border: string; text: string; dot: string }
-> = {
-  success: {
-    bg: COLORS.emeraldSoft,
-    border: COLORS.emeraldBorder,
-    text: COLORS.emerald,
-    dot: COLORS.emerald,
-  },
-  warning: {
-    bg: COLORS.amberSoft,
-    border: COLORS.amberBorder,
-    text: COLORS.amberText,
-    dot: COLORS.amber,
-  },
-  danger: {
-    bg: COLORS.redSoft,
-    border: COLORS.redBorder,
-    text: COLORS.redText,
-    dot: COLORS.red,
-  },
-  info: {
-    bg: COLORS.blueSoft,
-    border: COLORS.blueBorder,
-    text: COLORS.blue,
-    dot: COLORS.blue,
-  },
-  purple: {
-    bg: COLORS.purpleSoft,
-    border: COLORS.purpleBorder,
-    text: COLORS.purple,
-    dot: COLORS.purple,
-  },
-  neutral: {
-    bg: COLORS.surfaceMuted,
-    border: COLORS.border,
-    text: COLORS.textSecondary,
-    dot: COLORS.textMuted,
-  },
-};
-
 export function StatusBadge({
   label,
   tone = 'neutral',
   dot,
   style,
 }: StatusBadgeProps) {
-  const palette = TONE_MAP[tone];
+  const { colors } = useTheme();
+  const toneMap: Record<
+    StatusBadgeTone,
+    { bg: string; border: string; text: string; dot: string }
+  > = {
+    success: {
+      bg: colors.emeraldSoft,
+      border: colors.emeraldBorder,
+      text: colors.emeraldLight,
+      dot: colors.emerald,
+    },
+    warning: {
+      bg: colors.amberSoft,
+      border: colors.amberBorder,
+      text: colors.amberText,
+      dot: colors.amber,
+    },
+    danger: {
+      bg: colors.redSoft,
+      border: colors.redBorder,
+      text: colors.redText,
+      dot: colors.red,
+    },
+    info: {
+      bg: colors.blueSoft,
+      border: colors.blueBorder,
+      text: colors.blueLight,
+      dot: colors.blue,
+    },
+    purple: {
+      bg: colors.purpleSoft,
+      border: colors.purpleBorder,
+      text: colors.purple,
+      dot: colors.purple,
+    },
+    neutral: {
+      bg: colors.surfaceMuted,
+      border: colors.border,
+      text: colors.textSecondary,
+      dot: colors.textMuted,
+    },
+  };
+
+  const palette = toneMap[tone];
   return (
     <View
       style={[
@@ -74,7 +76,9 @@ export function StatusBadge({
         style,
       ]}
     >
-      {dot ? <View style={[styles.dot, { backgroundColor: palette.dot }]} /> : null}
+      {dot ? (
+        <View style={[styles.dot, { backgroundColor: palette.dot }]} />
+      ) : null}
       <Text style={[styles.text, { color: palette.text }]} numberOfLines={1}>
         {label}
       </Text>
@@ -99,7 +103,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   text: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
   },
 });

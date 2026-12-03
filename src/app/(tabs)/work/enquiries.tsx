@@ -18,9 +18,12 @@ import { OptionSheet } from '../../../components/OptionSheet';
 import { AppButton } from '../../../components/AppButton';
 import { ENQUIRY_SOURCES, EnquirySource } from '../../../data/mockData';
 import { useAppState } from '../../../state/AppContext';
-import { COLORS, RADII, SPACING } from '../../../theme/tokens';
+import { useTheme, useThemedStyles } from '../../../context/ThemeContext';
+import { RADII, SPACING, ThemeColors } from '../../../theme/tokens';
 
 export default function EnquiriesScreen() {
+  const { colors: COLORS } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const { enquiries } = useAppState();
 
@@ -240,7 +243,8 @@ export default function EnquiriesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) =>
+  StyleSheet.create({
   scrollContent: {
     gap: SPACING.md,
   },

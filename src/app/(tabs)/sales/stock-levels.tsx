@@ -19,7 +19,8 @@ import { AppButton } from '../../../components/AppButton';
 import { AppInput } from '../../../components/AppInput';
 import { StockCatalogItem, StockCategory } from '../../../data/mockData';
 import { useAppState } from '../../../state/AppContext';
-import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../../theme/tokens';
+import { useTheme, useThemedStyles } from '../../../context/ThemeContext';
+import { RADII, SPACING, ThemeColors, ThemeTypography } from '../../../theme/tokens';
 
 type StockBucket = 'all' | 'zero' | 'low';
 
@@ -32,6 +33,8 @@ const CATEGORY_FILTERS: ('All' | StockCategory)[] = [
 ];
 
 export default function StockLevelsScreen() {
+  const { colors: COLORS } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const { stockItems, addStockRequest, showToast } = useAppState();
 
@@ -407,7 +410,8 @@ export default function StockLevelsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors, TYPOGRAPHY: ThemeTypography) =>
+  StyleSheet.create({
   branchCard: {
     marginBottom: SPACING.md,
     paddingVertical: SPACING.md,

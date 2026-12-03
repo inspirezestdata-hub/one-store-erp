@@ -17,10 +17,10 @@ import { AppButton } from '../../../components/AppButton';
 import {
   ENQUIRY_SOURCES,
   EnquirySource,
-  SAMPLE_CUSTOMERS,
 } from '../../../data/mockData';
 import { useAppState } from '../../../state/AppContext';
-import { COLORS, RADII, SPACING } from '../../../theme/tokens';
+import { useTheme, useThemedStyles } from '../../../context/ThemeContext';
+import { RADII, SPACING, ThemeColors } from '../../../theme/tokens';
 
 const QUICK_NEEDS = ['iPhone 16', '20W USB-C Charger', 'Smartwatch', 'Galaxy S24 Ultra'];
 const PRIORITIES: ('Low' | 'Normal' | 'High' | 'Urgent')[] = [
@@ -31,9 +31,11 @@ const PRIORITIES: ('Low' | 'Normal' | 'High' | 'Urgent')[] = [
 ];
 
 export default function CreateLeadScreen() {
+  const { colors: COLORS } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const params = useLocalSearchParams<{ source?: string }>();
-  const { addEnquiry, addWorkItem, showToast } = useAppState();
+  const { addEnquiry, addWorkItem, customerProfiles, showToast } = useAppState();
 
   const initialSource: EnquirySource = ENQUIRY_SOURCES.includes(
     params.source as EnquirySource
@@ -76,10 +78,12 @@ export default function CreateLeadScreen() {
   const handleMobileChange = (text: string) => {
     const digits = text.replace(/\D/g, '').slice(0, 10);
     setMobile(digits);
-    const match = SAMPLE_CUSTOMERS.find((c) => c.mobile === digits);
+    const match = customerProfiles.find(
+      (c) => c.mobile.replace(/\D/g, '').slice(-10) === digits
+    );
     if (match) {
       setCustomerName(match.name);
-      setCustomerHint(`Saved customer: ${match.name} (${match.tier})`);
+      setCustomerHint(`Saved customer: ${match.name} (${match.place || 'Customer 360'})`);
     } else {
       setCustomerHint('New customer · Enter name and product / need.');
     }
@@ -410,7 +414,8 @@ export default function CreateLeadScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) =>
+  StyleSheet.create({
   scrollContent: {
     gap: SPACING.md,
   },

@@ -8,9 +8,12 @@ import { PageHeader } from '../../../components/PageHeader';
 import { SurfaceCard } from '../../../components/SurfaceCard';
 import { SearchField } from '../../../components/SearchField';
 import { OFFER_CATALOG_UNITS } from '../../../data/mockData';
-import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../../theme/tokens';
+import { useTheme, useThemedStyles } from '../../../context/ThemeContext';
+import { RADII, SPACING, ThemeColors, ThemeTypography } from '../../../theme/tokens';
 
 export default function OffersListScreen() {
+  const { colors: COLORS } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const params = useLocalSearchParams<{ sample?: string }>();
   const [searchQuery, setSearchQuery] = useState('');
@@ -91,7 +94,8 @@ export default function OffersListScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors, TYPOGRAPHY: ThemeTypography) =>
+  StyleSheet.create({
   scrollContent: {
     gap: SPACING.md,
   },

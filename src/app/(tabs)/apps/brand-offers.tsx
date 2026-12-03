@@ -18,9 +18,12 @@ import { OptionSheet } from '../../../components/OptionSheet';
 import { AppButton } from '../../../components/AppButton';
 import { BrandChartItem, SAMPLE_BRAND_CHARTS } from '../../../data/mockData';
 import { useAppState } from '../../../state/AppContext';
-import { COLORS, RADII, SPACING } from '../../../theme/tokens';
+import { useTheme, useThemedStyles } from '../../../context/ThemeContext';
+import { RADII, SPACING, ThemeColors } from '../../../theme/tokens';
 
 export default function BrandOffersScreen() {
+  const { colors: COLORS } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const { showToast } = useAppState();
   const [searchQuery, setSearchQuery] = useState('');
@@ -248,7 +251,8 @@ export default function BrandOffersScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) =>
+  StyleSheet.create({
   scrollContent: {
     gap: SPACING.md,
   },

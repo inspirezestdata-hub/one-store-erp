@@ -21,11 +21,11 @@ import { AppInput } from '../../../components/AppInput';
 import { OptionSheet } from '../../../components/OptionSheet';
 import {
   PHONE_MODELS_CATALOG,
-  SAMPLE_CUSTOMERS,
   SERVICE_TECHNICIANS,
 } from '../../../data/mockData';
 import { useAppState } from '../../../state/AppContext';
-import { COLORS, RADII, SPACING } from '../../../theme/tokens';
+import { useTheme, useThemedStyles } from '../../../context/ThemeContext';
+import { RADII, SPACING, ThemeColors } from '../../../theme/tokens';
 
 const RECEIVED_ITEMS: { key: string; label: string; icon: string }[] = [
   { key: 'sim1', label: 'SIM 1', icon: 'card-outline' },
@@ -61,9 +61,17 @@ type JobModalType =
   | null;
 
 export default function ServiceJobScreen() {
+  const { colors: COLORS } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
-  const { openModal, saveDraft, serviceJobs, addServiceJob, showToast } =
-    useAppState();
+  const {
+    openModal,
+    saveDraft,
+    serviceJobs,
+    addServiceJob,
+    customerProfiles,
+    showToast,
+  } = useAppState();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
@@ -122,12 +130,14 @@ export default function ServiceJobScreen() {
 
   const handleCheckCustomer = () => {
     Haptics.selectionAsync().catch(() => {});
-    const digits = mobile.replace(/\D/g, '');
-    const match = SAMPLE_CUSTOMERS.find((c) => c.mobile === digits);
+    const digits = mobile.replace(/\D/g, '').slice(-10);
+    const match = customerProfiles.find(
+      (c) => c.mobile.replace(/\D/g, '').slice(-10) === digits
+    );
     if (match) {
       setCustomerName(match.name);
       setCustomerBadge('Existing customer');
-      setCustomerHint(`Matched ${match.name} (${match.tier})`);
+      setCustomerHint(`Matched ${match.name} (${match.place || 'Customer 360'})`);
     } else {
       setCustomerBadge('New customer');
       setCustomerHint('New customer · Add the details below.');
@@ -223,6 +233,13 @@ export default function ServiceJobScreen() {
       device: selectedModel || `${selectedBrand} Device`.trim(),
       complaint: complaint.trim() || 'General checkup',
       technician: assignedTech,
+      brand: selectedBrand || undefined,
+      imei1: imei1.trim() || undefined,
+      imei2: imei2.trim() || undefined,
+      serialNumber: serialNumber.trim() || undefined,
+      receivedItems: phoneOnly ? ['Phone only'] : receivedItems,
+      visibleCondition: visibleCondition || undefined,
+      devicePhotos,
     });
     showToast(`${created.jobNumber} · ${created.device} logged.`, 'success');
     router.back();
@@ -1168,7 +1185,8 @@ export default function ServiceJobScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) =>
+  StyleSheet.create({
   historyPill: {
     flexDirection: 'row',
     alignItems: 'center',

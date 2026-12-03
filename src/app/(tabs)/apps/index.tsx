@@ -12,12 +12,15 @@ import { ALL_APP_TOOLS, AppTool } from '../../../data/mockData';
 import { isToolPermitted } from '../../../constants/permissions';
 import { useAuth } from '../../../context/AuthContext';
 import { useAppState } from '../../../state/AppContext';
-import { COLORS, RADII, SHADOWS, SPACING } from '../../../theme/tokens';
+import { useTheme, useThemedStyles } from '../../../context/ThemeContext';
+import { RADII, SHADOWS, SPACING, ThemeColors } from '../../../theme/tokens';
 
 export default function AppsScreen() {
+  const { colors: COLORS } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const { openModal } = useAppState();
-  const { isSuperAdmin, hasFeature } = useAuth();
+  const { isSuperAdmin, isAdminOrOwner, hasFeature } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [sortMode, setSortMode] = useState<'az' | 'frequent'>('az');
 
@@ -204,6 +207,39 @@ export default function AppsScreen() {
         </SurfaceCard>
       )}
 
+      {/* Store Branches Entry (Admin & Owner) */}
+      {isAdminOrOwner && (
+        <SurfaceCard style={styles.branchCard} noPadding>
+          <TouchableOpacity
+            activeOpacity={0.82}
+            style={styles.ownerRow}
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {});
+              router.push('/apps/branches');
+            }}
+          >
+            <View style={styles.branchIconTile}>
+              <MaterialCommunityIcons
+                name="storefront-outline"
+                size={22}
+                color={COLORS.blue}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.branchTitle}>Store Branches</Text>
+              <Text style={styles.ownerSub}>
+                Manage branches, street addresses, hours &amp; map pins
+              </Text>
+            </View>
+            <MaterialCommunityIcons
+              name="chevron-right"
+              size={20}
+              color={COLORS.blue}
+            />
+          </TouchableOpacity>
+        </SurfaceCard>
+      )}
+
       {/* 3-Column App Grid */}
       <View style={styles.gridWrap}>
         {rows.map((row, idx) => (
@@ -238,7 +274,8 @@ export default function AppsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) =>
+  StyleSheet.create({
   scrollContent: {
     gap: SPACING.lg,
   },
@@ -271,6 +308,25 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: COLORS.purple,
   },
+  branchCard: {
+    backgroundColor: COLORS.blueSoft,
+    borderColor: COLORS.blueBorder,
+  },
+  branchIconTile: {
+    width: 42,
+    height: 42,
+    borderRadius: RADII.md,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.blueBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  branchTitle: {
+    fontSize: 14.5,
+    fontWeight: '800',
+    color: COLORS.blue,
+  },
   ownerSub: {
     fontSize: 12,
     color: COLORS.textSecondary,
@@ -295,6 +351,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
+    borderTopColor: COLORS.glassRimTop,
     alignItems: 'center',
     justifyContent: 'center',
     ...SHADOWS.soft,

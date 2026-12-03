@@ -9,12 +9,15 @@ import { StatusBadge } from '../../../components/StatusBadge';
 import { AppButton } from '../../../components/AppButton';
 import { useAppState } from '../../../state/AppContext';
 import { useAuth } from '../../../context/AuthContext';
-import { COLORS, RADII, SPACING } from '../../../theme/tokens';
+import { useTheme, useThemedStyles } from '../../../context/ThemeContext';
+import { RADII, SPACING, ThemeColors } from '../../../theme/tokens';
 
 type RequestTab = 'Pending' | 'Ready' | 'History';
 
 export default function AttendanceRequestsScreen() {
-  const { isAdminOrOwner } = useAuth();
+  const { colors: COLORS } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const { staffProfile, isAdminOrOwner } = useAuth();
   const {
     attendanceProfile,
     attendanceRequests,
@@ -31,8 +34,8 @@ export default function AttendanceRequestsScreen() {
   return (
     <AppScreen contentContainerStyle={styles.scrollContent}>
       <PageHeader
-        title="My Requests"
-        subtitle={`Local demo requests · ${attendanceProfile.name}`}
+        title={isAdminOrOwner ? 'Team Requests' : 'My Requests'}
+        subtitle={`Cloud Sync · ${staffProfile?.name ?? attendanceProfile.name}`}
       />
 
       <SegmentedControl
@@ -119,7 +122,8 @@ export default function AttendanceRequestsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) =>
+  StyleSheet.create({
   scrollContent: {
     gap: SPACING.md,
   },

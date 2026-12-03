@@ -17,18 +17,24 @@ import { AppInput } from '../../../components/AppInput';
 import { SegmentedControl } from '../../../components/SegmentedControl';
 import { StatusBadge } from '../../../components/StatusBadge';
 import { OptionSheet } from '../../../components/OptionSheet';
+import { useAuth } from '../../../context/AuthContext';
 import { useAppState } from '../../../state/AppContext';
-import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../../theme/tokens';
+import { useTheme, useThemedStyles } from '../../../context/ThemeContext';
+import { RADII, SPACING, ThemeColors, ThemeTypography } from '../../../theme/tokens';
 
 type RequestTab = 'Open' | 'History' | 'All';
 
 export default function StockRequestsScreen() {
+  const { colors: COLORS } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { productId } = useLocalSearchParams<{ productId?: string }>();
+  const { staffProfile } = useAuth();
   const {
     stockItems,
     stockRequests,
     addStockRequest,
     markStockRequestReceived,
+    refreshData,
     showToast,
   } = useAppState();
 
@@ -73,7 +79,7 @@ export default function StockRequestsScreen() {
       productId: selectedProduct.id,
       productName: selectedProduct.name,
       variant: selectedProduct.variant,
-      branch: 'One Store · Kottarakkara',
+      branch: staffProfile?.branchName ?? 'One Store · Kottarakkara',
       requestedQty: qty,
       notes: noteInput || 'Store restock needed',
     });
@@ -88,7 +94,7 @@ export default function StockRequestsScreen() {
     <AppScreen>
       <PageHeader
         title="Stock Requests"
-        subtitle="One Store · Kottarakkara · Your requests & open store requests"
+        subtitle={`${staffProfile?.branchName ?? 'One Store'} · Open & received requests`}
       />
 
       <AppButton
@@ -174,13 +180,16 @@ export default function StockRequestsScreen() {
         title="Refresh Requests"
         icon="refresh"
         variant="secondary"
-        onPress={() => showToast('Stock requests synced', 'info')}
+        onPress={async () => {
+          await refreshData();
+          showToast('Stock requests synced from Cloud Firestore', 'info');
+        }}
         style={styles.refreshBtn}
       />
 
       <Text style={styles.footnote}>
-        Local demo · Requests stay on this phone. Connect Store API for
-        sharing.
+        Synced with Cloud Firestore · Requests and inventory updates share live
+        across devices.
       </Text>
 
       <OptionSheet
@@ -263,7 +272,8 @@ export default function StockRequestsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors, TYPOGRAPHY: ThemeTypography) =>
+  StyleSheet.create({
   ctaGap: {
     marginBottom: SPACING.md,
   },

@@ -17,23 +17,26 @@ import { SurfaceCard } from '../../../components/SurfaceCard';
 import { AppButton } from '../../../components/AppButton';
 import { AppInput, AppSelectTrigger } from '../../../components/AppInput';
 import { OptionSheet } from '../../../components/OptionSheet';
-import {
-  TRANSPORT_STORE_OPTIONS,
-  TRANSPORT_TIME_PRESETS,
-} from '../../../data/mockData';
+import { TRANSPORT_TIME_PRESETS } from '../../../data/mockData';
+import { useAuth } from '../../../context/AuthContext';
 import { useAppState } from '../../../state/AppContext';
-import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../../theme/tokens';
+import { useTheme, useThemedStyles } from '../../../context/ThemeContext';
+import { RADII, SPACING, ThemeColors, ThemeTypography } from '../../../theme/tokens';
 
 export default function PrivateBusScreen() {
+  const { colors: COLORS, typography: TYPOGRAPHY } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const { fromStore: paramFrom } = useLocalSearchParams<{ fromStore?: string }>();
+  const { branchNames, staffProfile } = useAuth();
   const { addBusDispatch, showToast } = useAppState();
 
-  const fromStore = paramFrom || 'IQ Store · Kollam';
+  const fromStore =
+    paramFrom || staffProfile?.branchName || branchNames[1] || 'IQ Store · Kollam';
   const defaultDest =
-    fromStore === 'One Store · Kottarakkara'
-      ? 'IQ Store · Kollam'
-      : 'One Store · Kottarakkara';
+    branchNames.find((b) => b !== fromStore) ??
+    branchNames[0] ??
+    'One Store · Kottarakkara';
 
   const [destStore, setDestStore] = useState(defaultDest);
   const [busFrontUri, setBusFrontUri] = useState<string | null>(null);
@@ -313,7 +316,7 @@ export default function PrivateBusScreen() {
       <OptionSheet
         visible={activeModal === 'dest'}
         title="Destination store"
-        options={TRANSPORT_STORE_OPTIONS.map((store) => ({
+        options={branchNames.map((store) => ({
           value: store,
           label: store,
         }))}
@@ -395,7 +398,8 @@ export default function PrivateBusScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors, TYPOGRAPHY: ThemeTypography) =>
+  StyleSheet.create({
   card: {
     marginBottom: SPACING.md,
   },

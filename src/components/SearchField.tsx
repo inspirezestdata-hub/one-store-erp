@@ -10,7 +10,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { COLORS, RADII, SPACING } from '../theme/tokens';
+import { useTheme, useThemedStyles } from '../context/ThemeContext';
+import { RADII, SPACING, ThemeColors } from '../theme/tokens';
 
 interface SearchFieldProps {
   value: string;
@@ -25,6 +26,58 @@ interface SearchFieldProps {
   style?: StyleProp<ViewStyle>;
 }
 
+const createStyles = (COLORS: ThemeColors) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.sm,
+      marginBottom: SPACING.md,
+    },
+    inputWrap: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.sm,
+      backgroundColor: COLORS.surface,
+      borderWidth: 1,
+      borderColor: COLORS.borderStrong,
+      borderTopColor: COLORS.glassRimTop,
+      borderRadius: RADII.md,
+      paddingHorizontal: SPACING.md,
+      height: 46,
+    },
+    input: {
+      flex: 1,
+      fontSize: 14,
+      fontWeight: '500',
+      color: COLORS.textPrimary,
+    },
+    filterBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      height: 46,
+      paddingHorizontal: 14,
+      borderRadius: RADII.md,
+      backgroundColor: COLORS.blueSoft,
+      borderWidth: 1,
+      borderColor: COLORS.blueBorder,
+    },
+    filterBtnActive: {
+      backgroundColor: COLORS.blue,
+      borderColor: COLORS.blue,
+    },
+    filterText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: COLORS.blueLight,
+    },
+    filterTextActive: {
+      color: '#FFFFFF',
+    },
+  });
+
 export function SearchField({
   value,
   onChangeText,
@@ -37,18 +90,20 @@ export function SearchField({
   onSubmitEditing,
   style,
 }: SearchFieldProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const showActiveFilter = filterActive || filterCount > 0;
 
   return (
     <View style={[styles.row, style]}>
       <View style={styles.inputWrap}>
-        <Ionicons name="search" size={18} color={COLORS.textMuted} />
+        <Ionicons name="search" size={18} color={colors.textMuted} />
         <TextInput
           ref={inputRef}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
-          placeholderTextColor={COLORS.textMuted}
+          placeholderTextColor={colors.textMuted}
           returnKeyType="search"
           onSubmitEditing={onSubmitEditing}
           style={styles.input}
@@ -58,7 +113,7 @@ export function SearchField({
             onPress={() => onChangeText('')}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
+            <Ionicons name="close-circle" size={18} color={colors.textMuted} />
           </TouchableOpacity>
         ) : null}
       </View>
@@ -78,7 +133,7 @@ export function SearchField({
           <Ionicons
             name="options-outline"
             size={16}
-            color={showActiveFilter ? '#FFFFFF' : COLORS.blue}
+            color={showActiveFilter ? '#FFFFFF' : colors.blueLight}
           />
           <Text
             style={[
@@ -94,53 +149,3 @@ export function SearchField({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    marginBottom: SPACING.md,
-  },
-  inputWrap: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.borderStrong,
-    borderRadius: RADII.md,
-    paddingHorizontal: SPACING.md,
-    height: 46,
-  },
-  input: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '500',
-    color: COLORS.textPrimary,
-  },
-  filterBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    height: 46,
-    paddingHorizontal: 14,
-    borderRadius: RADII.md,
-    backgroundColor: COLORS.blueSoft,
-    borderWidth: 1,
-    borderColor: COLORS.blueBorder,
-  },
-  filterBtnActive: {
-    backgroundColor: COLORS.blue,
-    borderColor: COLORS.blue,
-  },
-  filterText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.blue,
-  },
-  filterTextActive: {
-    color: '#FFFFFF',
-  },
-});

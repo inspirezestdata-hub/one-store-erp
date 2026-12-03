@@ -19,7 +19,8 @@ import { AppInput } from '../../../components/AppInput';
 import { OptionSheet } from '../../../components/OptionSheet';
 import { CustomerTimelineType } from '../../../data/mockData';
 import { useAppState } from '../../../state/AppContext';
-import { COLORS, RADII, SHADOWS, SPACING, TYPOGRAPHY } from '../../../theme/tokens';
+import { useTheme, useThemedStyles } from '../../../context/ThemeContext';
+import { RADII, SHADOWS, SPACING, ThemeColors, ThemeTypography } from '../../../theme/tokens';
 
 type TimelineFilter = 'All' | CustomerTimelineType;
 
@@ -44,6 +45,8 @@ function getEntryTone(type: CustomerTimelineType): StatusBadgeTone {
 }
 
 export default function Customer360Screen() {
+  const { colors: COLORS, typography: TYPOGRAPHY } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -157,7 +160,7 @@ export default function Customer360Screen() {
       <SurfaceCard style={styles.profileCard}>
         {customer.isDemo && (
           <StatusBadge
-            label="Local demo records"
+            label="Sample record · Editable"
             tone="purple"
             style={styles.demoBadge}
           />
@@ -510,7 +513,8 @@ export default function Customer360Screen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors, TYPOGRAPHY: ThemeTypography) =>
+  StyleSheet.create({
   profileCard: {
     marginBottom: SPACING.md,
   },

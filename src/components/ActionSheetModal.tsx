@@ -14,19 +14,30 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { SAMPLE_PRODUCTS } from '../data/mockData';
 import { getPrimaryRoleLabel } from '../constants/permissions';
 import { useAppState } from '../state/AppContext';
 import { useAuth } from '../context/AuthContext';
+import { ThemeMode, useTheme, useThemedStyles } from '../context/ThemeContext';
+import {
+  formatBranchAddress,
+  getBranchCoordinates,
+  openCoordinatesInMaps,
+} from '../utils/branchLocation';
 import { AppButton } from './AppButton';
+import { GlassChrome } from './GlassChrome';
+import { SegmentedControl } from './SegmentedControl';
 import { StatusBadge } from './StatusBadge';
-import { COLORS, RADII, SHADOWS, SPACING } from '../theme/tokens';
+import { RADII, SHADOWS, SPACING, ThemeColors } from '../theme/tokens';
 
 export function ActionSheetModal() {
   const router = useRouter();
-  const { staffProfile, isSuperAdmin, signOut } = useAuth();
+  const { staffProfile, branches, isSuperAdmin, isAdminOrOwner, signOut } =
+    useAuth();
+  const { mode: themeMode, setMode: setThemeMode, colors: COLORS } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const {
     activeModal,
     closeModal,
@@ -43,6 +54,9 @@ export function ActionSheetModal() {
     removeFromCart,
     clearCart,
     billingRequests,
+    addBillingRequest,
+    updateBillingRequestStatus,
+    storeProducts,
     openModal,
     showToast,
   } = useAppState();
@@ -120,7 +134,14 @@ export function ActionSheetModal() {
           </View>
         );
 
-      case 'settings':
+      case 'settings': {
+        const activeBranch = branches.find(
+          (b) =>
+            (staffProfile?.branchId && b.id === staffProfile.branchId) ||
+            b.name === staffProfile?.branchName
+        );
+        const activeAddress = formatBranchAddress(activeBranch);
+        const activePinnedCoords = getBranchCoordinates(activeBranch);
         return (
           <View style={styles.sectionGap}>
             <Text style={styles.modalTitle}>Store Settings</Text>
@@ -158,11 +179,87 @@ export function ActionSheetModal() {
                 fullWidth
               />
             )}
+            {isAdminOrOwner && (
+              <AppButton
+                title="Manage Branches & Locations"
+                variant="soft"
+                icon="business-outline"
+                onPress={() => {
+                  handleClose();
+                  router.push('/apps/branches');
+                }}
+                fullWidth
+              />
+            )}
             <View style={styles.itemBox}>
-              <Text style={styles.itemHeading}>Active Store Branch</Text>
+              <View style={styles.rowBetween}>
+                <Text style={styles.itemHeading}>Active Store Branch</Text>
+                {isAdminOrOwner && activeBranch ? (
+                  <TouchableOpacity
+                    onPress={() => {
+                      handleClose();
+                      router.push({
+                        pathname: '/apps/branch-detail',
+                        params: { branchId: activeBranch.id },
+                      });
+                    }}
+                  >
+                    <Text style={styles.linkAction}>Edit Details</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
               <Text style={styles.itemBody}>
-                {staffProfile?.branchName ?? 'One Store · MG Road Flagship (#OS-04)'}
+                {staffProfile?.branchName ?? 'One Store · Branch'}
+                {activeBranch?.code ? ` (${activeBranch.code})` : ''}
               </Text>
+              {activeAddress ? (
+                <Text style={styles.itemBody}>{activeAddress}</Text>
+              ) : null}
+              {activeBranch?.phone || activeBranch?.openingHours ? (
+                <Text style={styles.itemBody}>
+                  {[activeBranch?.phone, activeBranch?.openingHours]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Text>
+              ) : null}
+              {activePinnedCoords ? (
+                <TouchableOpacity
+                  onPress={() =>
+                    openCoordinatesInMaps(
+                      activePinnedCoords.latitude,
+                      activePinnedCoords.longitude,
+                      activeBranch?.name
+                    )
+                  }
+                  style={{ marginTop: 4, alignSelf: 'flex-start' }}
+                >
+                  <Text style={styles.linkAction}>View Pinned Map Location →</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+            <View style={styles.itemBox}>
+              <Text style={styles.itemHeading}>Appearance</Text>
+              <Text style={styles.itemBody}>
+                Choose System, Light, or Dark frosted glass theme
+              </Text>
+              <SegmentedControl<ThemeMode>
+                value={themeMode}
+                onChange={(next) => {
+                  setThemeMode(next);
+                  showToast(
+                    next === 'system'
+                      ? 'Theme set to follow device setting.'
+                      : `Switched to ${next} mode.`,
+                    'info'
+                  );
+                }}
+                options={[
+                  { key: 'system', label: 'System' },
+                  { key: 'light', label: 'Light' },
+                  { key: 'dark', label: 'Dark' },
+                ]}
+                style={{ marginBottom: 0, marginTop: 6 }}
+              />
             </View>
             <View style={styles.switchRow}>
               <View style={{ flex: 1 }}>
@@ -172,7 +269,7 @@ export function ActionSheetModal() {
               <Switch
                 value={compactApps}
                 onValueChange={setCompactApps}
-                trackColor={{ true: COLORS.blue, false: '#CBD5E1' }}
+                trackColor={{ true: COLORS.blue, false: COLORS.switchTrackOff }}
               />
             </View>
             <View style={styles.switchRow}>
@@ -183,7 +280,7 @@ export function ActionSheetModal() {
               <Switch
                 value={receiptAutoPrint}
                 onValueChange={setReceiptAutoPrint}
-                trackColor={{ true: COLORS.blue, false: '#CBD5E1' }}
+                trackColor={{ true: COLORS.blue, false: COLORS.switchTrackOff }}
               />
             </View>
             <AppButton
@@ -199,6 +296,7 @@ export function ActionSheetModal() {
             />
           </View>
         );
+      }
 
       case 'new-task':
         return (
@@ -348,7 +446,7 @@ export function ActionSheetModal() {
             />
             <Text style={styles.quickPickLabel}>Quick sample IMEI / SKU:</Text>
             <View style={styles.chipRow}>
-              {SAMPLE_PRODUCTS.map((p) => (
+              {storeProducts.slice(0, 4).map((p) => (
                 <TouchableOpacity
                   key={p.id}
                   style={styles.selectChip}
@@ -362,13 +460,17 @@ export function ActionSheetModal() {
               style={styles.primaryBtn}
               onPress={() => {
                 const found =
-                  SAMPLE_PRODUCTS.find(
+                  storeProducts.find(
                     (p) =>
                       p.imei === uniqueInput.trim() ||
                       p.sku.toLowerCase() === uniqueInput.trim().toLowerCase()
-                  ) ?? SAMPLE_PRODUCTS[0];
+                  ) ?? storeProducts[0];
                 setUniqueInput('');
-                openModal({ type: 'scanned-product', product: found });
+                if (found) {
+                  openModal({ type: 'scanned-product', product: found });
+                } else {
+                  showToast('No product found for that code.', 'warning');
+                }
               }}
             >
               <Text style={styles.primaryBtnText}>Lookup Product</Text>
@@ -447,6 +549,28 @@ export function ActionSheetModal() {
                   <Text style={styles.itemBody}>
                     {req.itemsCount} item(s) · {req.status} · {req.createdAt}
                   </Text>
+                  {isAdminOrOwner && req.status !== 'Billed' ? (
+                    <TouchableOpacity
+                      style={styles.inlineAddBtn}
+                      onPress={() => {
+                        const nextStatus =
+                          req.status === 'Pending Counter'
+                            ? 'Approved'
+                            : 'Billed';
+                        updateBillingRequestStatus(req.id, nextStatus);
+                        showToast(
+                          `${req.requestNumber} marked ${nextStatus}`,
+                          'success'
+                        );
+                      }}
+                    >
+                      <Text style={styles.inlineAddText}>
+                        {req.status === 'Pending Counter'
+                          ? 'Approve Counter Request'
+                          : 'Mark Billed'}
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
                 </View>
               ))}
             </View>
@@ -464,7 +588,7 @@ export function ActionSheetModal() {
                     Tap quick-add below or scan a product QR to start billing.
                   </Text>
                   <View style={[styles.chipRow, { marginTop: 10 }]}>
-                    {SAMPLE_PRODUCTS.map((p) => (
+                    {storeProducts.slice(0, 5).map((p) => (
                       <TouchableOpacity
                         key={p.id}
                         style={styles.selectChip}
@@ -518,9 +642,22 @@ export function ActionSheetModal() {
                       Haptics.notificationAsync(
                         Haptics.NotificationFeedbackType.Success
                       ).catch(() => {});
+                      const count = cart.reduce(
+                        (sum, entry) => sum + entry.quantity,
+                        0
+                      );
+                      const created = addBillingRequest({
+                        customerName: 'Walk-in Customer',
+                        mobile: 'Counter Queue',
+                        payableAmount: cartTotal,
+                        itemsCount: count,
+                      });
                       clearCart();
                       closeModal();
-                      showToast('Billing request sent to counter', 'success');
+                      showToast(
+                        `Billing request ${created.requestNumber} sent to counter`,
+                        'success'
+                      );
                     }}
                   >
                     <Text style={styles.primaryBtnText}>
@@ -544,7 +681,7 @@ export function ActionSheetModal() {
               {activeModal.subtitle && (
                 <Text style={styles.itemBody}>{activeModal.subtitle}</Text>
               )}
-              {SAMPLE_PRODUCTS.map((p) => (
+              {storeProducts.slice(0, 12).map((p) => (
                 <View key={p.id} style={styles.itemBox}>
                   <View style={styles.itemRowBetween}>
                     <Text style={styles.itemHeading}>{p.name}</Text>
@@ -638,11 +775,17 @@ export function ActionSheetModal() {
         onRequestClose={handleClose}
       >
         <View style={styles.ceirBlurBackdrop}>
+          <BlurView
+            intensity={22}
+            tint="dark"
+            style={StyleSheet.absoluteFill}
+          />
           <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             style={styles.ceirCenterWrap}
           >
             <View style={styles.ceirCard}>
+              <GlassChrome intensity={76} tintColor={COLORS.glassSheetBg} />
               {/* Header */}
               <View style={styles.ceirHeader}>
                 <Text style={styles.ceirTitle}>IMEI Check · CEIR</Text>
@@ -773,12 +916,18 @@ export function ActionSheetModal() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.backdrop}
       >
+        <BlurView
+          intensity={22}
+          tint="dark"
+          style={StyleSheet.absoluteFill}
+        />
         <TouchableOpacity
           style={styles.backdropTouch}
           activeOpacity={1}
           onPress={handleClose}
         />
         <View style={styles.sheet}>
+          <GlassChrome intensity={74} tintColor={COLORS.glassSheetBg} />
           <View style={styles.grabberRow}>
             <View style={styles.grabber} />
             <TouchableOpacity onPress={handleClose} style={styles.closeBtn}>
@@ -797,11 +946,12 @@ export function ActionSheetModal() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) =>
+  StyleSheet.create({
   backdrop: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    backgroundColor: COLORS.glassBackdrop,
   },
   backdropTouch: {
     flex: 1,
@@ -813,7 +963,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   sheet: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: 'transparent',
     borderTopLeftRadius: RADII.xl,
     borderTopRightRadius: RADII.xl,
     paddingHorizontal: SPACING.xl,
@@ -821,7 +971,9 @@ const styles = StyleSheet.create({
     paddingBottom: 28,
     maxHeight: '82%',
     borderTopWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: COLORS.border,
+    borderTopColor: COLORS.glassRimTop,
+    overflow: 'hidden',
     ...SHADOWS.card,
   },
   grabberRow: {
@@ -834,7 +986,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#CBD5E1',
+    backgroundColor: COLORS.borderStrong,
   },
   closeBtn: {
     position: 'absolute',
@@ -921,9 +1073,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     padding: 13,
     borderRadius: RADII.md,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: COLORS.fieldBg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: COLORS.border,
     gap: 12,
   },
   chipRow: {
@@ -935,9 +1087,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: '#D6E1F5',
+    borderColor: COLORS.blueBorder,
   },
   selectChipActive: {
     backgroundColor: COLORS.blue,
@@ -954,9 +1106,9 @@ const styles = StyleSheet.create({
   textInput: {
     height: 46,
     borderRadius: 14,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.fieldBg,
     borderWidth: 1,
-    borderColor: '#D8E2F4',
+    borderColor: COLORS.borderStrong,
     paddingHorizontal: 14,
     fontSize: 14,
     color: COLORS.textPrimary,
@@ -980,9 +1132,9 @@ const styles = StyleSheet.create({
     gap: 10,
     padding: 13,
     borderRadius: 14,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: '#E1E9F6',
+    borderColor: COLORS.border,
   },
   optionText: {
     fontSize: 14,
@@ -999,7 +1151,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     alignSelf: 'flex-start',
-    backgroundColor: '#E6F7F1',
+    backgroundColor: COLORS.emeraldSoft,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 10,
@@ -1020,7 +1172,7 @@ const styles = StyleSheet.create({
     gap: 8,
     padding: 12,
     borderRadius: 12,
-    backgroundColor: '#EBF2FF',
+    backgroundColor: COLORS.blueSoft,
   },
   offerText: {
     flex: 1,
@@ -1036,7 +1188,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 10,
-    backgroundColor: '#EEF3FF',
+    backgroundColor: COLORS.blueSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1051,7 +1203,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 10,
-    backgroundColor: '#E6F7F1',
+    backgroundColor: COLORS.emeraldSoft,
   },
   inlineAddText: {
     fontSize: 12,
@@ -1060,7 +1212,7 @@ const styles = StyleSheet.create({
   },
   ceirBlurBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    backgroundColor: COLORS.glassBackdrop,
     justifyContent: 'center',
     paddingHorizontal: 14,
   },
@@ -1068,12 +1220,14 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   ceirCard: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: 'transparent',
     borderRadius: RADII.xl,
     padding: 18,
     borderWidth: 1,
     borderColor: COLORS.border,
+    borderTopColor: COLORS.glassRimTop,
     gap: 12,
+    overflow: 'hidden',
     ...SHADOWS.card,
   },
   ceirHeader: {

@@ -21,7 +21,8 @@ import {
   PriceListModelItem,
 } from '../../../data/mockData';
 import { useAppState } from '../../../state/AppContext';
-import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../../theme/tokens';
+import { useTheme, useThemedStyles } from '../../../context/ThemeContext';
+import { RADII, SPACING, ThemeColors, ThemeTypography } from '../../../theme/tokens';
 
 function formatRupees(value: number) {
   return `₹${value.toLocaleString('en-IN')}`;
@@ -37,6 +38,8 @@ function getCurrentTimestampLabel() {
 }
 
 export default function PriceListScreen() {
+  const { colors: COLORS, typography: TYPOGRAPHY } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { showToast } = useAppState();
   const [models, setModels] = useState<PriceListModelItem[]>(
     INITIAL_PRICE_LIST_MODELS
@@ -412,7 +415,8 @@ export default function PriceListScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors, TYPOGRAPHY: ThemeTypography) =>
+  StyleSheet.create({
   searchField: {
     marginBottom: SPACING.md,
   },

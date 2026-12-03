@@ -15,7 +15,8 @@ import { PageHeader } from '../../../components/PageHeader';
 import { SurfaceCard } from '../../../components/SurfaceCard';
 import { AppButton } from '../../../components/AppButton';
 import { useAppState } from '../../../state/AppContext';
-import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../../theme/tokens';
+import { useTheme, useThemedStyles } from '../../../context/ThemeContext';
+import { RADII, SPACING, ThemeColors, ThemeTypography } from '../../../theme/tokens';
 
 const TENURE_OPTIONS = [3, 6, 9, 12, 18, 24];
 const RATE_CHIPS = [0, 12, 14, 16];
@@ -37,6 +38,8 @@ function formatInr(value: number, maxDecimals = 2): string {
 }
 
 export default function EmiCalculatorScreen() {
+  const { colors: COLORS, typography: TYPOGRAPHY } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { initialPrice } = useLocalSearchParams<{ initialPrice?: string }>();
   const { saveDraft, showToast } = useAppState();
 
@@ -399,7 +402,8 @@ export default function EmiCalculatorScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors, TYPOGRAPHY: ThemeTypography) =>
+  StyleSheet.create({
   card: {
     marginBottom: SPACING.md,
   },

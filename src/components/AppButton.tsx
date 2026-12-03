@@ -9,7 +9,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { COLORS, RADII, SPACING } from '../theme/tokens';
+import { useTheme } from '../context/ThemeContext';
+import { RADII, SPACING } from '../theme/tokens';
 
 export type AppButtonVariant =
   | 'primary'
@@ -31,33 +32,6 @@ interface AppButtonProps {
   textStyle?: StyleProp<TextStyle>;
 }
 
-const BG_MAP: Record<AppButtonVariant, string> = {
-  primary: COLORS.blue,
-  success: COLORS.emerald,
-  secondary: COLORS.surface,
-  soft: COLORS.blueSoft,
-  danger: COLORS.redSoft,
-  ghost: 'transparent',
-};
-
-const BORDER_MAP: Record<AppButtonVariant, string> = {
-  primary: COLORS.blue,
-  success: COLORS.emerald,
-  secondary: COLORS.borderStrong,
-  soft: COLORS.blueBorder,
-  danger: COLORS.redBorder,
-  ghost: 'transparent',
-};
-
-const TEXT_MAP: Record<AppButtonVariant, string> = {
-  primary: '#FFFFFF',
-  success: '#FFFFFF',
-  secondary: COLORS.textPrimary,
-  soft: COLORS.blue,
-  danger: COLORS.redText,
-  ghost: COLORS.blue,
-};
-
 export function AppButton({
   title,
   onPress,
@@ -69,8 +43,37 @@ export function AppButton({
   style,
   textStyle,
 }: AppButtonProps) {
+  const { colors } = useTheme();
   const height = size === 'compact' ? 38 : 48;
-  const textColor = TEXT_MAP[variant];
+
+  const bgMap: Record<AppButtonVariant, string> = {
+    primary: colors.blue,
+    success: colors.emerald,
+    secondary: colors.surface,
+    soft: colors.blueSoft,
+    danger: colors.redSoft,
+    ghost: 'transparent',
+  };
+
+  const borderMap: Record<AppButtonVariant, string> = {
+    primary: colors.blue,
+    success: colors.emerald,
+    secondary: colors.borderStrong,
+    soft: colors.blueBorder,
+    danger: colors.redBorder,
+    ghost: 'transparent',
+  };
+
+  const textMap: Record<AppButtonVariant, string> = {
+    primary: '#FFFFFF',
+    success: '#FFFFFF',
+    secondary: colors.textPrimary,
+    soft: colors.blueLight,
+    danger: colors.redText,
+    ghost: colors.blueLight,
+  };
+
+  const textColor = textMap[variant];
 
   return (
     <TouchableOpacity
@@ -84,8 +87,8 @@ export function AppButton({
         styles.base,
         {
           minHeight: height,
-          backgroundColor: BG_MAP[variant],
-          borderColor: BORDER_MAP[variant],
+          backgroundColor: bgMap[variant],
+          borderColor: borderMap[variant],
           borderWidth: variant === 'ghost' ? 0 : 1,
           paddingHorizontal: size === 'compact' ? SPACING.md : SPACING.lg,
           opacity: disabled ? 0.55 : 1,

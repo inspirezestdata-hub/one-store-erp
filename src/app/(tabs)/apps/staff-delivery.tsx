@@ -18,22 +18,27 @@ import { AppInput, AppSelectTrigger } from '../../../components/AppInput';
 import { OptionSheet } from '../../../components/OptionSheet';
 import {
   DELIVERY_EMPLOYEES,
-  TRANSPORT_STORE_OPTIONS,
   TRANSPORT_TIME_PRESETS,
 } from '../../../data/mockData';
+import { useAuth } from '../../../context/AuthContext';
 import { useAppState } from '../../../state/AppContext';
-import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../../theme/tokens';
+import { useTheme, useThemedStyles } from '../../../context/ThemeContext';
+import { RADII, SPACING, ThemeColors, ThemeTypography } from '../../../theme/tokens';
 
 export default function StaffDeliveryScreen() {
+  const { colors: COLORS } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const { fromStore: paramFrom } = useLocalSearchParams<{ fromStore?: string }>();
+  const { branchNames, staffProfile } = useAuth();
   const { addStaffDelivery, showToast } = useAppState();
 
-  const fromStore = paramFrom || 'IQ Store · Kollam';
+  const fromStore =
+    paramFrom || staffProfile?.branchName || branchNames[1] || 'IQ Store · Kollam';
   const defaultDest =
-    fromStore === 'One Store · Kottarakkara'
-      ? 'IQ Store · Kollam'
-      : 'One Store · Kottarakkara';
+    branchNames.find((b) => b !== fromStore) ??
+    branchNames[0] ??
+    'One Store · Kottarakkara';
 
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [invoicePhotoUri, setInvoicePhotoUri] = useState<string | null>(null);
@@ -257,13 +262,14 @@ export default function StaffDeliveryScreen() {
       />
 
       <Text style={styles.footnote}>
-        Local demo · No other phone is notified.
+        Synced with Cloud Firestore · Dispatch details &amp; invoice photo save to
+        your store workspace.
       </Text>
 
       <OptionSheet
         visible={activeModal === 'dest'}
         title="Deliver to"
-        options={TRANSPORT_STORE_OPTIONS.map((store) => ({
+        options={branchNames.map((store) => ({
           value: store,
           label: store,
         }))}
@@ -313,7 +319,8 @@ export default function StaffDeliveryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors, TYPOGRAPHY: ThemeTypography) =>
+  StyleSheet.create({
   card: {
     marginBottom: SPACING.md,
   },

@@ -18,7 +18,8 @@ import {
   UnitOfferDetail,
 } from '../../../data/mockData';
 import { useAppState } from '../../../state/AppContext';
-import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../../theme/tokens';
+import { useTheme, useThemedStyles } from '../../../context/ThemeContext';
+import { RADII, SPACING, ThemeColors, ThemeTypography } from '../../../theme/tokens';
 
 type OfferCategory = UnitOfferDetail['category'];
 
@@ -32,6 +33,8 @@ const OFFER_CATEGORIES: OfferCategory[] = [
 ];
 
 export default function OfferChartScreen() {
+  const { colors: COLORS } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const params = useLocalSearchParams<{ unitId?: string; sample?: string }>();
 
@@ -258,7 +261,8 @@ export default function OfferChartScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors, TYPOGRAPHY: ThemeTypography) =>
+  StyleSheet.create({
   scrollContent: {
     gap: SPACING.md + 2,
   },

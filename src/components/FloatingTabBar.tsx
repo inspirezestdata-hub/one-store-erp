@@ -5,7 +5,9 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '../context/AuthContext';
-import { COLORS, RADII, SHADOWS } from '../theme/tokens';
+import { useTheme, useThemedStyles } from '../context/ThemeContext';
+import { GlassChrome } from './GlassChrome';
+import { RADII, SHADOWS, ThemeColors } from '../theme/tokens';
 
 export interface FloatingTabBarProps {
   state: {
@@ -15,10 +17,89 @@ export interface FloatingTabBarProps {
   navigateToTab: (routeKey: string) => void;
 }
 
+const createStyles = (COLORS: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      position: 'absolute',
+      left: 14,
+      right: 14,
+      borderRadius: RADII.xl + 4,
+      ...SHADOWS.card,
+    },
+    dockGlassShell: {
+      borderRadius: RADII.xl + 4,
+      borderWidth: 1,
+      borderColor: COLORS.border,
+      borderTopColor: COLORS.glassRimTop,
+      overflow: 'hidden',
+    },
+    barSurface: {
+      flexDirection: 'row',
+      alignItems: 'flex-end',
+      justifyContent: 'space-around',
+      paddingTop: 8,
+      paddingBottom: 8,
+      paddingHorizontal: 8,
+      height: 68,
+    },
+    tabItem: {
+      flex: 1,
+      minHeight: 48,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 3,
+    },
+    iconPill: {
+      paddingHorizontal: 14,
+      paddingVertical: 5,
+      borderRadius: RADII.sm,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: 'transparent',
+    },
+    tabLabel: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: COLORS.textMuted,
+    },
+    scanSlot: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+      paddingBottom: 2,
+    },
+    scanFabRing: {
+      marginTop: -28,
+      marginBottom: 3,
+      borderRadius: 30,
+      padding: 4,
+      backgroundColor: COLORS.surfaceStrong,
+      borderWidth: 1,
+      borderColor: COLORS.glassRimTop,
+      ...SHADOWS.scanFab,
+    },
+    scanFab: {
+      width: 50,
+      height: 50,
+      borderRadius: 25,
+      backgroundColor: COLORS.blue,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    scanLabel: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: COLORS.blue,
+    },
+  });
+
 export function FloatingTabBar({ state, navigateToTab }: FloatingTabBarProps) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { hasFeature } = useAuth();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const canSeeSales =
     hasFeature('assisted_billing') ||
@@ -92,8 +173,8 @@ export function FloatingTabBar({ state, navigateToTab }: FloatingTabBarProps) {
           style={[
             styles.iconPill,
             isActive && {
-              backgroundColor: COLORS.tabActivePill,
-              borderColor: COLORS.blueBorder,
+              backgroundColor: colors.tabActivePill,
+              borderColor: colors.blueBorder,
               borderWidth: 1,
             },
           ]}
@@ -101,7 +182,7 @@ export function FloatingTabBar({ state, navigateToTab }: FloatingTabBarProps) {
           <Ionicons
             name={iconName}
             size={20}
-            color={isActive ? activeColor : COLORS.textMuted}
+            color={isActive ? activeColor : colors.textMuted}
           />
         </View>
         <Text
@@ -117,13 +198,21 @@ export function FloatingTabBar({ state, navigateToTab }: FloatingTabBarProps) {
   };
 
   return (
-    <View style={[styles.container, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-      <View style={styles.barSurface}>
-        {renderTabButton('index', 'Home', 'home', COLORS.blue)}
-        {canSeeSales &&
-          renderTabButton('sales', 'Sales', 'cart', COLORS.emerald)}
+    <View
+      style={[
+        styles.container,
+        { bottom: Math.max(insets.bottom, 10) },
+      ]}
+    >
+      <View style={[StyleSheet.absoluteFill, styles.dockGlassShell]}>
+        <GlassChrome intensity={64} />
+      </View>
 
-        {/* Solid Cobalt Elevated Center Scan FAB */}
+      <View style={styles.barSurface}>
+        {renderTabButton('index', 'Home', 'home', colors.blue)}
+        {canSeeSales &&
+          renderTabButton('sales', 'Sales', 'cart', colors.emerald)}
+
         {canScan && (
           <View style={styles.scanSlot}>
             <TouchableOpacity
@@ -141,80 +230,9 @@ export function FloatingTabBar({ state, navigateToTab }: FloatingTabBarProps) {
         )}
 
         {canSeeWork &&
-          renderTabButton('work', 'My Work', 'checkbox', COLORS.purple)}
-        {renderTabButton('apps', 'Apps', 'grid', COLORS.blue)}
+          renderTabButton('work', 'My Work', 'checkbox', colors.purple)}
+        {renderTabButton('apps', 'Apps', 'grid', colors.blue)}
       </View>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: COLORS.tabBarBg,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-    ...SHADOWS.card,
-  },
-  barSurface: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-around',
-    paddingTop: 8,
-    paddingHorizontal: 8,
-    height: 64,
-  },
-  tabItem: {
-    flex: 1,
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
-  },
-  iconPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 5,
-    borderRadius: RADII.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'transparent',
-  },
-  tabLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: COLORS.textMuted,
-  },
-  scanSlot: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    paddingBottom: 2,
-  },
-  scanFabRing: {
-    marginTop: -28,
-    marginBottom: 3,
-    borderRadius: 30,
-    padding: 4,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    ...SHADOWS.scanFab,
-  },
-  scanFab: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: COLORS.blue,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  scanLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: COLORS.blue,
-  },
-});

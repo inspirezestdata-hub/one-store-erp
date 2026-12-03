@@ -18,6 +18,7 @@ import { AppButton } from '../../../components/AppButton';
 import { OptionSheet } from '../../../components/OptionSheet';
 import { StatusBadge } from '../../../components/StatusBadge';
 import { FeatureGuard } from '../../../components/FeatureGuard';
+import { BranchManagerSection } from '../../../components/BranchManagerSection';
 import {
   ALL_FEATURE_KEYS,
   FEATURE_DEFINITIONS,
@@ -31,10 +32,10 @@ import {
   useAuth,
 } from '../../../context/AuthContext';
 import { useAppState } from '../../../state/AppContext';
-import { TRANSPORT_STORE_OPTIONS } from '../../../data/mockData';
-import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../../theme/tokens';
+import { useTheme, useThemedStyles } from '../../../context/ThemeContext';
+import { RADII, SPACING, ThemeColors, ThemeTypography } from '../../../theme/tokens';
 
-type ManagementTab = 'users' | 'create' | 'roles';
+type ManagementTab = 'users' | 'create' | 'roles' | 'branches';
 
 function slugifyRoleId(name: string): string {
   const cleaned = name
@@ -45,11 +46,24 @@ function slugifyRoleId(name: string): string {
   return cleaned || `role-${Date.now()}`;
 }
 
+function toggleIdInList(list: string[], id: string): string[] {
+  return list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
+}
+
+function countCombinedFeatures(roles: StaffSubRole[]): number {
+  const keys = new Set<FeatureKey>();
+  roles.forEach((role) => role.features.forEach((f) => keys.add(f)));
+  return keys.size;
+}
+
 export default function TeamManagementScreen() {
+  const { colors: COLORS, typography: TYPOGRAPHY } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const {
     user,
     allUsers,
     subRoles,
+    branches,
     createManagedUser,
     updateManagedUser,
     upsertSubRole,
@@ -66,19 +80,18 @@ export default function TeamManagementScreen() {
   const [newPassword, setNewPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [newRole, setNewRole] = useState<'admin' | 'staff'>('staff');
-  const [newSubRoleId, setNewSubRoleId] = useState(
-    subRoles[0]?.id ?? 'sales'
-  );
-  const [newBranch, setNewBranch] = useState(TRANSPORT_STORE_OPTIONS[0]);
+  const [newSubRoleIds, setNewSubRoleIds] = useState<string[]>([
+    subRoles[0]?.id ?? 'sales',
+  ]);
+  const [newBranchId, setNewBranchId] = useState<string>(branches[0]?.id ?? '');
   const [showCreateBranchSheet, setShowCreateBranchSheet] = useState(false);
-  const [showCreateSubRoleSheet, setShowCreateSubRoleSheet] = useState(false);
   const [creatingUser, setCreatingUser] = useState(false);
 
   // Edit User Sheet State
   const [editingUser, setEditingUser] = useState<StaffProfile | null>(null);
   const [editRole, setEditRole] = useState<'admin' | 'staff'>('staff');
-  const [editSubRoleId, setEditSubRoleId] = useState('sales');
-  const [editBranch, setEditBranch] = useState(TRANSPORT_STORE_OPTIONS[0]);
+  const [editSubRoleIds, setEditSubRoleIds] = useState<string[]>(['sales']);
+  const [editBranchId, setEditBranchId] = useState<string>(branches[0]?.id ?? '');
   const [editActive, setEditActive] = useState(true);
   const [useCustomFeatures, setUseCustomFeatures] = useState(false);
   const [editCustomFeatures, setEditCustomFeatures] = useState<FeatureKey[]>(
@@ -104,7 +117,9 @@ export default function TeamManagementScreen() {
         u.name.toLowerCase().includes(q) ||
         u.email.toLowerCase().includes(q) ||
         u.branchName.toLowerCase().includes(q) ||
-        (u.subRoleName ?? '').toLowerCase().includes(q) ||
+        (u.subRoleNames?.join(' ') ?? u.subRoleName ?? '')
+          .toLowerCase()
+          .includes(q) ||
         u.role.toLowerCase().includes(q)
     );
   }, [allUsers, userSearch]);
@@ -116,8 +131,20 @@ export default function TeamManagementScreen() {
     return { total: allUsers.length, admins, staff, active };
   }, [allUsers]);
 
-  const activeCreateSubRole =
-    subRoles.find((r) => r.id === newSubRoleId) ?? subRoles[0];
+  const selectedCreateSubRoles = useMemo(
+    () => subRoles.filter((r) => newSubRoleIds.includes(r.id)),
+    [subRoles, newSubRoleIds]
+  );
+
+  const selectedEditSubRoles = useMemo(
+    () => subRoles.filter((r) => editSubRoleIds.includes(r.id)),
+    [subRoles, editSubRoleIds]
+  );
+
+  const selectedNewBranch = useMemo(
+    () => branches.find((b) => b.id === newBranchId) ?? branches[0],
+    [branches, newBranchId]
+  );
 
   const handleCreateUser = async () => {
     if (!newName.trim() || !newEmail.trim()) {
@@ -128,26 +155,34 @@ export default function TeamManagementScreen() {
       showToast('Temporary password must be at least 6 characters.', 'warning');
       return;
     }
+    if (newRole === 'staff' && selectedCreateSubRoles.length === 0) {
+      showToast('Select at least one sub-role for Staff.', 'warning');
+      return;
+    }
     setCreatingUser(true);
     try {
+      const assignedIds = selectedCreateSubRoles.map((r) => r.id);
+      const assignedLabel = selectedCreateSubRoles.map((r) => r.name).join(' · ');
       await createManagedUser({
         name: newName,
         email: newEmail,
         password: newPassword,
         role: newRole,
-        subRoleId: newRole === 'staff' ? activeCreateSubRole?.id : undefined,
-        branchName: newBranch,
+        subRoleIds: newRole === 'staff' ? assignedIds : undefined,
+        branchId: selectedNewBranch?.id,
+        branchName: selectedNewBranch?.name ?? 'One Store · Kottarakkara',
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
         () => {}
       );
       showToast(
-        `${newName.trim()} (${newRole === 'admin' ? 'Admin' : activeCreateSubRole?.name ?? 'Staff'}) created.`,
+        `${newName.trim()} (${newRole === 'admin' ? 'Admin' : assignedLabel || 'Staff'}) created.`,
         'success'
       );
       setNewName('');
       setNewEmail('');
       setNewPassword('');
+      setNewSubRoleIds([subRoles[0]?.id ?? 'sales']);
       setTab('users');
     } catch (err) {
       showToast(formatFirebaseAuthError(err), 'error');
@@ -164,8 +199,19 @@ export default function TeamManagementScreen() {
     Haptics.selectionAsync().catch(() => {});
     setEditingUser(target);
     setEditRole(target.role === 'admin' ? 'admin' : 'staff');
-    setEditSubRoleId(target.subRoleId ?? subRoles[0]?.id ?? 'sales');
-    setEditBranch(target.branchName);
+    const initialIds =
+      target.subRoleIds && target.subRoleIds.length > 0
+        ? target.subRoleIds
+        : target.subRoleId
+          ? [target.subRoleId]
+          : [subRoles[0]?.id ?? 'sales'];
+    setEditSubRoleIds(initialIds);
+    setEditBranchId(
+      target.branchId ??
+        branches.find((b) => b.name === target.branchName)?.id ??
+        branches[0]?.id ??
+        ''
+    );
     setEditActive(target.active);
     const hasCustom = Array.isArray(target.customFeatures);
     setUseCustomFeatures(hasCustom);
@@ -176,12 +222,18 @@ export default function TeamManagementScreen() {
 
   const handleSaveUserEdit = async () => {
     if (!editingUser) return;
+    if (editRole === 'staff' && selectedEditSubRoles.length === 0) {
+      showToast('Select at least one sub-role for Staff.', 'warning');
+      return;
+    }
     setSavingUser(true);
     try {
+      const chosenEditBranch = branches.find((b) => b.id === editBranchId);
       await updateManagedUser(editingUser.uid, {
         role: editRole,
-        subRoleId: editRole === 'staff' ? editSubRoleId : undefined,
-        branchName: editBranch,
+        subRoleIds: editRole === 'staff' ? editSubRoleIds : undefined,
+        branchId: chosenEditBranch?.id ?? editBranchId,
+        branchName: chosenEditBranch?.name ?? editingUser.branchName,
         active: editActive,
         customFeatures: useCustomFeatures ? editCustomFeatures : null,
       });
@@ -275,6 +327,59 @@ export default function TeamManagementScreen() {
     }
   };
 
+  const renderSubRoleMultiPicker = (
+    selectedIds: string[],
+    onToggle: (id: string) => void,
+    label: string
+  ) => {
+    const matched = subRoles.filter((sr) => selectedIds.includes(sr.id));
+    const combinedCount = countCombinedFeatures(matched);
+    return (
+      <View style={styles.fieldGap}>
+        <View style={styles.quickSelectRow}>
+          <Text style={styles.fieldCaption}>{label} *</Text>
+          <Text style={styles.subRoleSummaryMeta}>
+            {matched.length} selected · {combinedCount} features
+          </Text>
+        </View>
+        <View style={styles.subRoleChipsWrap}>
+          {subRoles.map((sr) => {
+            const active = selectedIds.includes(sr.id);
+            return (
+              <TouchableOpacity
+                key={sr.id}
+                activeOpacity={0.82}
+                style={[
+                  styles.subRoleChip,
+                  styles.subRoleChipRow,
+                  active && styles.subRoleChipActive,
+                ]}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  onToggle(sr.id);
+                }}
+              >
+                <Ionicons
+                  name={active ? 'checkmark-circle' : 'add-circle-outline'}
+                  size={15}
+                  color={active ? '#FFFFFF' : COLORS.textMuted}
+                />
+                <Text
+                  style={[
+                    styles.subRoleChipText,
+                    active && { color: '#FFFFFF' },
+                  ]}
+                >
+                  {sr.name}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+    );
+  };
+
   return (
     <FeatureGuard requireSuperAdmin title="Team & Roles">
       <AppScreen>
@@ -288,8 +393,9 @@ export default function TeamManagementScreen() {
           onChange={setTab}
           options={[
             { key: 'users', label: `Users (${counts.total})` },
-            { key: 'create', label: 'Create User' },
+            { key: 'create', label: 'Create' },
             { key: 'roles', label: 'Sub-Roles' },
+            { key: 'branches', label: 'Branches' },
           ]}
           style={styles.segmentGap}
         />
@@ -386,12 +492,19 @@ export default function TeamManagementScreen() {
                           label={getPrimaryRoleLabel(item.role)}
                           tone={roleTone}
                         />
-                        {item.role === 'staff' && item.subRoleName && (
-                          <StatusBadge
-                            label={item.subRoleName}
-                            tone="neutral"
-                          />
-                        )}
+                        {item.role === 'staff' &&
+                          (item.subRoleNames?.length
+                            ? item.subRoleNames
+                            : item.subRoleName
+                              ? [item.subRoleName]
+                              : []
+                          ).map((roleLabel) => (
+                            <StatusBadge
+                              key={roleLabel}
+                              label={roleLabel}
+                              tone="neutral"
+                            />
+                          ))}
                         {Array.isArray(item.customFeatures) && (
                           <StatusBadge label="Custom access" tone="warning" />
                         )}
@@ -514,24 +627,17 @@ export default function TeamManagementScreen() {
               </TouchableOpacity>
             </View>
 
-            {newRole === 'staff' && (
-              <AppSelectTrigger
-                label="Staff Sub-Role"
-                required
-                value={
-                  activeCreateSubRole
-                    ? `${activeCreateSubRole.name} (${activeCreateSubRole.features.length} features)`
-                    : 'Choose sub-role'
-                }
-                onPress={() => setShowCreateSubRoleSheet(true)}
-                containerStyle={styles.fieldGap}
-              />
-            )}
+            {newRole === 'staff' &&
+              renderSubRoleMultiPicker(
+                newSubRoleIds,
+                (id) => setNewSubRoleIds((prev) => toggleIdInList(prev, id)),
+                'Staff Sub-Roles'
+              )}
 
             <AppSelectTrigger
               label="Assigned Store Branch"
               required
-              value={newBranch}
+              value={selectedNewBranch?.name ?? 'Select branch'}
               onPress={() => setShowCreateBranchSheet(true)}
               containerStyle={styles.fieldGap}
             />
@@ -600,33 +706,19 @@ export default function TeamManagementScreen() {
           </>
         )}
 
-        {/* Branch & Sub-Role Pickers for Create User */}
+        {tab === 'branches' && <BranchManagerSection />}
+
+        {/* Branch Picker for Create User */}
         <OptionSheet
           visible={showCreateBranchSheet}
           title="Assigned Store Branch"
-          options={TRANSPORT_STORE_OPTIONS.map((b) => ({ value: b, label: b }))}
-          selectedValue={newBranch}
-          onSelect={(b) => {
-            setNewBranch(b);
+          options={branches.map((b) => ({ value: b.id, label: b.name }))}
+          selectedValue={selectedNewBranch?.id}
+          onSelect={(id) => {
+            setNewBranchId(id);
             setShowCreateBranchSheet(false);
           }}
           onClose={() => setShowCreateBranchSheet(false)}
-        />
-
-        <OptionSheet
-          visible={showCreateSubRoleSheet}
-          title="Choose Staff Sub-Role"
-          options={subRoles.map((sr) => ({
-            value: sr.id,
-            label: sr.name,
-            subtitle: `${sr.features.length} features enabled`,
-          }))}
-          selectedValue={activeCreateSubRole?.id}
-          onSelect={(id) => {
-            setNewSubRoleId(id);
-            setShowCreateSubRoleSheet(false);
-          }}
-          onClose={() => setShowCreateSubRoleSheet(false)}
         />
 
         {/* Control Admin / Staff User Sheet */}
@@ -656,7 +748,7 @@ export default function TeamManagementScreen() {
                 <Switch
                   value={editActive}
                   onValueChange={setEditActive}
-                  trackColor={{ true: COLORS.emerald, false: '#CBD5E1' }}
+                  trackColor={{ true: COLORS.emerald, false: COLORS.switchTrackOff }}
                 />
               </View>
 
@@ -683,48 +775,25 @@ export default function TeamManagementScreen() {
                 ))}
               </View>
 
-              {editRole === 'staff' && (
-                <>
-                  <Text style={styles.fieldCaption}>Assigned Sub-Role</Text>
-                  <View style={styles.subRoleChipsWrap}>
-                    {subRoles.map((sr) => {
-                      const active = editSubRoleId === sr.id;
-                      return (
-                        <TouchableOpacity
-                          key={sr.id}
-                          style={[
-                            styles.subRoleChip,
-                            active && styles.subRoleChipActive,
-                          ]}
-                          onPress={() => setEditSubRoleId(sr.id)}
-                        >
-                          <Text
-                            style={[
-                              styles.subRoleChipText,
-                              active && { color: '#FFFFFF' },
-                            ]}
-                          >
-                            {sr.name}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                </>
-              )}
+              {editRole === 'staff' &&
+                renderSubRoleMultiPicker(
+                  editSubRoleIds,
+                  (id) => setEditSubRoleIds((prev) => toggleIdInList(prev, id)),
+                  'Assigned Sub-Roles'
+                )}
 
               <Text style={styles.fieldCaption}>Assigned Branch</Text>
               <View style={styles.subRoleChipsWrap}>
-                {TRANSPORT_STORE_OPTIONS.map((b) => {
-                  const active = editBranch === b;
+                {branches.map((b) => {
+                  const active = editBranchId === b.id;
                   return (
                     <TouchableOpacity
-                      key={b}
+                      key={b.id}
                       style={[
                         styles.subRoleChip,
                         active && styles.subRoleChipActive,
                       ]}
-                      onPress={() => setEditBranch(b)}
+                      onPress={() => setEditBranchId(b.id)}
                     >
                       <Text
                         style={[
@@ -732,7 +801,7 @@ export default function TeamManagementScreen() {
                           active && { color: '#FFFFFF' },
                         ]}
                       >
-                        {b}
+                        {b.name}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -751,7 +820,7 @@ export default function TeamManagementScreen() {
                 <Switch
                   value={useCustomFeatures}
                   onValueChange={setUseCustomFeatures}
-                  trackColor={{ true: COLORS.blue, false: '#CBD5E1' }}
+                  trackColor={{ true: COLORS.blue, false: COLORS.switchTrackOff }}
                 />
               </View>
 
@@ -767,7 +836,7 @@ export default function TeamManagementScreen() {
                       <Switch
                         value={enabled}
                         onValueChange={() => toggleEditCustomFeature(f.key)}
-                        trackColor={{ true: COLORS.blue, false: '#CBD5E1' }}
+                        trackColor={{ true: COLORS.blue, false: COLORS.switchTrackOff }}
                       />
                     </View>
                   );
@@ -845,7 +914,7 @@ export default function TeamManagementScreen() {
                   <Switch
                     value={checked}
                     onValueChange={() => toggleSubRoleFeature(feat.key)}
-                    trackColor={{ true: COLORS.blue, false: '#CBD5E1' }}
+                    trackColor={{ true: COLORS.blue, false: COLORS.switchTrackOff }}
                   />
                 </View>
               );
@@ -857,7 +926,8 @@ export default function TeamManagementScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors, TYPOGRAPHY: ThemeTypography) =>
+  StyleSheet.create({
   segmentGap: {
     marginBottom: SPACING.md,
   },
@@ -1062,6 +1132,11 @@ const styles = StyleSheet.create({
     gap: SPACING.xs + 2,
     marginBottom: SPACING.xs,
   },
+  subRoleSummaryMeta: {
+    ...TYPOGRAPHY.micro,
+    color: COLORS.blue,
+    fontWeight: '700',
+  },
   subRoleChip: {
     paddingHorizontal: SPACING.md,
     paddingVertical: 8,
@@ -1069,6 +1144,11 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surfaceMuted,
     borderWidth: 1,
     borderColor: COLORS.border,
+  },
+  subRoleChipRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
   },
   subRoleChipActive: {
     backgroundColor: COLORS.blue,

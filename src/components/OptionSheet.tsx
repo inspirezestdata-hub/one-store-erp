@@ -11,9 +11,12 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import { COLORS, RADII, SHADOWS, SPACING } from '../theme/tokens';
+import { useTheme, useThemedStyles } from '../context/ThemeContext';
+import { GlassChrome } from './GlassChrome';
+import { RADII, SHADOWS, SPACING, ThemeColors } from '../theme/tokens';
 
 export interface SheetOption {
   value: string;
@@ -35,6 +38,133 @@ interface OptionSheetProps {
   footer?: React.ReactNode;
 }
 
+const createStyles = (COLORS: ThemeColors) =>
+  StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      justifyContent: 'flex-end',
+      backgroundColor: COLORS.glassBackdrop,
+    },
+    scrim: {
+      flex: 1,
+    },
+    sheet: {
+      backgroundColor: 'transparent',
+      borderTopLeftRadius: RADII.xl,
+      borderTopRightRadius: RADII.xl,
+      borderTopWidth: 1,
+      borderColor: COLORS.border,
+      borderTopColor: COLORS.glassRimTop,
+      paddingHorizontal: SPACING.xl,
+      paddingTop: SPACING.sm,
+      maxHeight: '86%',
+      overflow: 'hidden',
+      ...SHADOWS.card,
+    },
+    grabberRow: {
+      alignItems: 'center',
+      paddingVertical: 6,
+    },
+    grabber: {
+      width: 40,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: COLORS.borderStrong,
+    },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: SPACING.md,
+      marginBottom: SPACING.md,
+    },
+    headerText: {
+      flex: 1,
+    },
+    title: {
+      fontSize: 18,
+      fontWeight: '800',
+      color: COLORS.textPrimary,
+    },
+    subtitle: {
+      fontSize: 13,
+      color: COLORS.textSecondary,
+      marginTop: 2,
+    },
+    closeBtn: {
+      width: 34,
+      height: 34,
+      borderRadius: RADII.pill,
+      backgroundColor: COLORS.surfaceMuted,
+      borderWidth: 1,
+      borderColor: COLORS.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    searchWrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.sm,
+      backgroundColor: COLORS.fieldBg,
+      borderWidth: 1,
+      borderColor: COLORS.borderStrong,
+      borderRadius: RADII.md,
+      paddingHorizontal: SPACING.md,
+      height: 44,
+      marginBottom: SPACING.md,
+    },
+    searchInput: {
+      flex: 1,
+      fontSize: 14,
+      color: COLORS.textPrimary,
+    },
+    scrollBody: {
+      paddingBottom: SPACING.sm,
+    },
+    optionRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: SPACING.md,
+      paddingHorizontal: SPACING.md,
+      paddingVertical: 13,
+      borderRadius: RADII.md,
+      backgroundColor: COLORS.fieldBg,
+      borderWidth: 1,
+      borderColor: COLORS.border,
+      marginBottom: SPACING.sm,
+      minHeight: 48,
+    },
+    optionRowActive: {
+      backgroundColor: COLORS.blue,
+      borderColor: COLORS.blue,
+    },
+    optionTextWrap: {
+      flex: 1,
+    },
+    optionLabel: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: COLORS.textPrimary,
+    },
+    optionLabelActive: {
+      color: '#FFFFFF',
+    },
+    optionSub: {
+      fontSize: 12,
+      color: COLORS.textSecondary,
+      marginTop: 2,
+    },
+    optionSubActive: {
+      color: '#DBEAFE',
+    },
+    footer: {
+      paddingTop: SPACING.md,
+      borderTopWidth: 1,
+      borderTopColor: COLORS.divider,
+    },
+  });
+
 export function OptionSheet({
   visible,
   title,
@@ -49,6 +179,8 @@ export function OptionSheet({
   footer,
 }: OptionSheetProps) {
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [search, setSearch] = useState('');
 
   const filteredOptions = useMemo(() => {
@@ -78,6 +210,7 @@ export function OptionSheet({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.backdrop}
       >
+        <BlurView intensity={22} tint="dark" style={StyleSheet.absoluteFill} />
         <TouchableOpacity
           style={styles.scrim}
           activeOpacity={1}
@@ -89,6 +222,7 @@ export function OptionSheet({
             { paddingBottom: Math.max(insets.bottom, 16) + 8 },
           ]}
         >
+          <GlassChrome intensity={74} tintColor={colors.glassSheetBg} />
           <View style={styles.grabberRow}>
             <View style={styles.grabber} />
           </View>
@@ -105,18 +239,18 @@ export function OptionSheet({
               style={styles.closeBtn}
               accessibilityLabel="Close dialog"
             >
-              <Ionicons name="close" size={18} color={COLORS.textPrimary} />
+              <Ionicons name="close" size={18} color={colors.textPrimary} />
             </TouchableOpacity>
           </View>
 
           {searchable && options ? (
             <View style={styles.searchWrap}>
-              <Ionicons name="search" size={16} color={COLORS.textMuted} />
+              <Ionicons name="search" size={16} color={colors.textMuted} />
               <TextInput
                 value={search}
                 onChangeText={setSearch}
                 placeholder={searchPlaceholder ?? 'Search...'}
-                placeholderTextColor={COLORS.textMuted}
+                placeholderTextColor={colors.textMuted}
                 style={styles.searchInput}
               />
               {search.length > 0 ? (
@@ -124,7 +258,7 @@ export function OptionSheet({
                   <Ionicons
                     name="close-circle"
                     size={16}
-                    color={COLORS.textMuted}
+                    color={colors.textMuted}
                   />
                 </TouchableOpacity>
               ) : null}
@@ -149,8 +283,9 @@ export function OptionSheet({
                       ]}
                       onPress={() => {
                         Haptics.selectionAsync().catch(() => {});
-                        setSearch('');
                         onSelect?.(opt.value);
+                        setSearch('');
+                        onClose();
                       }}
                     >
                       <View style={styles.optionTextWrap}>
@@ -176,7 +311,7 @@ export function OptionSheet({
                       <Ionicons
                         name={active ? 'checkmark-circle' : 'chevron-forward'}
                         size={18}
-                        color={active ? '#FFFFFF' : COLORS.textMuted}
+                        color={active ? '#FFFFFF' : colors.textMuted}
                       />
                     </TouchableOpacity>
                   );
@@ -190,127 +325,3 @@ export function OptionSheet({
     </Modal>
   );
 }
-
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
-  },
-  scrim: {
-    flex: 1,
-  },
-  sheet: {
-    backgroundColor: COLORS.surface,
-    borderTopLeftRadius: RADII.xl,
-    borderTopRightRadius: RADII.xl,
-    borderTopWidth: 1,
-    borderColor: COLORS.border,
-    paddingHorizontal: SPACING.xl,
-    paddingTop: SPACING.sm,
-    maxHeight: '86%',
-    ...SHADOWS.card,
-  },
-  grabberRow: {
-    alignItems: 'center',
-    paddingVertical: 6,
-  },
-  grabber: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: COLORS.borderStrong,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACING.md,
-    marginBottom: SPACING.md,
-  },
-  headerText: {
-    flex: 1,
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: COLORS.textPrimary,
-  },
-  subtitle: {
-    fontSize: 13,
-    color: COLORS.textSecondary,
-    marginTop: 2,
-  },
-  closeBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: RADII.pill,
-    backgroundColor: COLORS.surfaceMuted,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  searchWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    backgroundColor: COLORS.fieldBg,
-    borderWidth: 1,
-    borderColor: COLORS.borderStrong,
-    borderRadius: RADII.md,
-    paddingHorizontal: SPACING.md,
-    height: 44,
-    marginBottom: SPACING.md,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    color: COLORS.textPrimary,
-  },
-  scrollBody: {
-    paddingBottom: SPACING.sm,
-  },
-  optionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACING.md,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 13,
-    borderRadius: RADII.md,
-    backgroundColor: COLORS.fieldBg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    marginBottom: SPACING.sm,
-    minHeight: 48,
-  },
-  optionRowActive: {
-    backgroundColor: COLORS.blue,
-    borderColor: COLORS.blue,
-  },
-  optionTextWrap: {
-    flex: 1,
-  },
-  optionLabel: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-  },
-  optionLabelActive: {
-    color: '#FFFFFF',
-  },
-  optionSub: {
-    fontSize: 12,
-    color: COLORS.textSecondary,
-    marginTop: 2,
-  },
-  optionSubActive: {
-    color: '#DBEAFE',
-  },
-  footer: {
-    paddingTop: SPACING.md,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.divider,
-  },
-});

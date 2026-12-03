@@ -20,10 +20,11 @@ import { OptionSheet } from '../../../components/OptionSheet';
 import {
   PHONE_MODELS_CATALOG,
   PhoneModelCatalogItem,
-  SAMPLE_CUSTOMERS,
 } from '../../../data/mockData';
+import { useAuth } from '../../../context/AuthContext';
 import { useAppState } from '../../../state/AppContext';
-import { COLORS, RADII, SPACING } from '../../../theme/tokens';
+import { useTheme, useThemedStyles } from '../../../context/ThemeContext';
+import { RADII, SPACING, ThemeColors } from '../../../theme/tokens';
 
 const STORAGE_OPTIONS = ['64 GB', '128 GB', '256 GB', '512 GB', '1 TB'];
 const CONDITION_OPTIONS = ['Like New', 'Good', 'Fair', 'Needs Repair'];
@@ -48,8 +49,12 @@ type IntakeModalType =
   | null;
 
 export default function UsedPhoneIntakeScreen() {
+  const { colors: COLORS } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
-  const { saveDraft, addIntake, intakes, showToast } = useAppState();
+  const { staffProfile } = useAuth();
+  const { saveDraft, addIntake, intakes, customerProfiles, showToast } =
+    useAppState();
 
   const [mode, setMode] = useState<'Direct Purchase' | 'Exchange'>(
     'Direct Purchase'
@@ -118,14 +123,16 @@ export default function UsedPhoneIntakeScreen() {
 
   const handleCheckCustomer = () => {
     Haptics.selectionAsync().catch(() => {});
-    const digits = customerMobile.replace(/\D/g, '');
+    const digits = customerMobile.replace(/\D/g, '').slice(-10);
     if (digits.length < 10) {
       setCustomerStatus('Enter a valid 10-digit mobile number');
       return;
     }
-    const found = SAMPLE_CUSTOMERS.find((c) => c.mobile === digits);
+    const found = customerProfiles.find(
+      (c) => c.mobile.replace(/\D/g, '').slice(-10) === digits
+    );
     if (found) {
-      setCustomerStatus(`Verified customer: ${found.name} (${found.tier})`);
+      setCustomerStatus(`Verified customer: ${found.name} (${found.place || 'Customer'})`);
       setNameOnId(found.name);
     } else {
       setCustomerStatus(`New walk-in customer (${digits})`);
@@ -200,6 +207,15 @@ export default function UsedPhoneIntakeScreen() {
         staffCompare === 'matched'
           ? 'Staff compared · Pending'
           : 'Verification pending',
+      kycPhotos,
+      phonePhotos,
+      remarks: remarks.trim() || undefined,
+      accessories: selectedAccessories,
+      batteryHealth: batteryHealth.trim() || undefined,
+      condition,
+      idDocument,
+      nameOnId: nameOnId.trim() || undefined,
+      idLast4: idLast4.trim() || undefined,
     });
     showToast(`${selectedModel.model} (${mode}) saved to intake history.`, 'success');
   };
@@ -208,7 +224,7 @@ export default function UsedPhoneIntakeScreen() {
     <AppScreen>
       <PageHeader
         title="Used Phone Intake"
-        subtitle="One Store · Kottarakkara · Local demo"
+        subtitle={`${staffProfile?.branchName ?? 'One Store'} · Cloud Sync`}
         rightElement={
           <TouchableOpacity
             activeOpacity={0.8}
@@ -1000,7 +1016,8 @@ export default function UsedPhoneIntakeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors) =>
+  StyleSheet.create({
   historyPill: {
     flexDirection: 'row',
     alignItems: 'center',

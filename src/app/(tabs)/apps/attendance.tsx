@@ -16,7 +16,9 @@ import { AppButton } from '../../../components/AppButton';
 import { AppInput, AppSelectTrigger } from '../../../components/AppInput';
 import { OptionSheet } from '../../../components/OptionSheet';
 import { ATTENDANCE_PROFILES, useAppState } from '../../../state/AppContext';
-import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../../theme/tokens';
+import { useAuth } from '../../../context/AuthContext';
+import { useTheme, useThemedStyles } from '../../../context/ThemeContext';
+import { RADII, SPACING, ThemeColors, ThemeTypography } from '../../../theme/tokens';
 
 type AttendanceModalType =
   | 'late-punch'
@@ -26,10 +28,14 @@ type AttendanceModalType =
   | null;
 
 export default function AttendanceScreen() {
+  const { colors: COLORS, typography: TYPOGRAPHY } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
+  const { isSuperAdmin, staffProfile } = useAuth();
   const {
     punchedIn,
     punchInTime,
+    punchOutTime,
     togglePunchIn,
     attendanceProfile,
     setAttendanceProfile,
@@ -40,7 +46,6 @@ export default function AttendanceScreen() {
 
   const [activeModal, setActiveModal] = useState<AttendanceModalType>(null);
   const [lateReason, setLateReason] = useState('');
-  const [punchOutTime, setPunchOutTime] = useState<string | null>(null);
 
   const pendingCount = useMemo(
     () => attendanceRequests.filter((r) => r.status === 'Pending').length,
@@ -48,16 +53,13 @@ export default function AttendanceScreen() {
   );
 
   const handlePunchPress = () => {
+    if (isSuperAdmin) return;
     Haptics.selectionAsync().catch(() => {});
     if (!punchedIn) {
       setLateReason('');
       setActiveModal('late-punch');
       return;
     }
-    const now = new Date();
-    setPunchOutTime(
-      now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-    );
     togglePunchIn();
     showToast('Punched out for today.', 'info');
   };
@@ -80,7 +82,11 @@ export default function AttendanceScreen() {
     <AppScreen>
       <PageHeader
         title="Attendance"
-        subtitle={`Local demo · ${attendanceProfile.name}`}
+        subtitle={
+          isSuperAdmin
+            ? 'Owner overview · Team requests & reports'
+            : `Cloud Sync · ${staffProfile?.name ?? attendanceProfile.name}`
+        }
         rightElement={
           <TouchableOpacity
             activeOpacity={0.8}
@@ -94,91 +100,127 @@ export default function AttendanceScreen() {
         }
       />
 
-      <SurfaceCard style={styles.shiftHeroCard}>
-        <View style={styles.shiftTopRow}>
-          <View style={styles.shiftStatusGroup}>
-            <View
-              style={[
-                styles.statusIconBox,
-                {
-                  backgroundColor: punchedIn
-                    ? COLORS.emeraldSoft
-                    : pendingCount > 0
-                      ? COLORS.amberSoft
-                      : COLORS.blueSoft,
-                },
-              ]}
-            >
-              <Ionicons
-                name="calendar-outline"
-                size={19}
-                color={
-                  punchedIn
-                    ? COLORS.emerald
-                    : pendingCount > 0
-                      ? COLORS.amberText
-                      : COLORS.blue
-                }
-              />
-            </View>
-            <View>
-              <Text style={styles.shiftStatusTitle}>
-                {punchedIn
-                  ? 'Punched In'
-                  : pendingCount > 0
-                    ? 'Punch In Pending'
-                    : 'Not Punched In'}
-              </Text>
-              <Text style={[styles.shiftDate, TYPOGRAPHY.tabular]}>
-                2026-12-01 · Shift 10:00 AM
-              </Text>
+      {isSuperAdmin ? (
+        <SurfaceCard style={styles.shiftHeroCard}>
+          <View style={styles.shiftTopRow}>
+            <View style={styles.shiftStatusGroup}>
+              <View
+                style={[
+                  styles.statusIconBox,
+                  { backgroundColor: COLORS.purpleSoft },
+                ]}
+              >
+                <Ionicons
+                  name="shield-checkmark-outline"
+                  size={20}
+                  color={COLORS.purple}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.shiftStatusTitle}>Super Admin (Owner)</Text>
+                <Text style={styles.shiftDate}>
+                  Punch-in is disabled for Owner accounts · Manage team
+                  attendance below
+                </Text>
+              </View>
             </View>
           </View>
 
-          <View style={styles.workingChip}>
-            <Text style={styles.workingLabel}>Working</Text>
-            <Text style={[styles.workingVal, TYPOGRAPHY.tabular]}>
-              {punchedIn ? '1 min' : '0 min'}
-            </Text>
-          </View>
-        </View>
+          <AppButton
+            title={`Review Team Requests (${pendingCount})`}
+            variant="soft"
+            icon="clipboard-outline"
+            onPress={() => router.push('/apps/attendance-requests')}
+            fullWidth
+          />
+        </SurfaceCard>
+      ) : (
+        <SurfaceCard style={styles.shiftHeroCard}>
+          <View style={styles.shiftTopRow}>
+            <View style={styles.shiftStatusGroup}>
+              <View
+                style={[
+                  styles.statusIconBox,
+                  {
+                    backgroundColor: punchedIn
+                      ? COLORS.emeraldSoft
+                      : pendingCount > 0
+                        ? COLORS.amberSoft
+                        : COLORS.blueSoft,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name="calendar-outline"
+                  size={19}
+                  color={
+                    punchedIn
+                      ? COLORS.emerald
+                      : pendingCount > 0
+                        ? COLORS.amberText
+                        : COLORS.blue
+                  }
+                />
+              </View>
+              <View>
+                <Text style={styles.shiftStatusTitle}>
+                  {punchedIn
+                    ? 'Punched In'
+                    : pendingCount > 0
+                      ? 'Punch In Pending'
+                      : 'Not Punched In'}
+                </Text>
+                <Text style={[styles.shiftDate, TYPOGRAPHY.tabular]}>
+                  2026-12-01 · Shift 10:00 AM
+                </Text>
+              </View>
+            </View>
 
-        <View style={styles.twoColRow}>
-          <View style={styles.timeBox}>
-            <Text style={styles.timeLabel}>Punch In</Text>
-            <Text style={[styles.timeVal, TYPOGRAPHY.tabular]}>
-              {punchInTime ?? '—'}
-            </Text>
+            <View style={styles.workingChip}>
+              <Text style={styles.workingLabel}>Working</Text>
+              <Text style={[styles.workingVal, TYPOGRAPHY.tabular]}>
+                {punchedIn ? '1 min' : '0 min'}
+              </Text>
+            </View>
           </View>
-          <View style={styles.timeBox}>
-            <Text style={styles.timeLabel}>Punch Out</Text>
-            <Text style={[styles.timeVal, TYPOGRAPHY.tabular]}>
-              {punchOutTime ?? '—'}
-            </Text>
+
+          <View style={styles.twoColRow}>
+            <View style={styles.timeBox}>
+              <Text style={styles.timeLabel}>Punch In</Text>
+              <Text style={[styles.timeVal, TYPOGRAPHY.tabular]}>
+                {punchInTime ?? '—'}
+              </Text>
+            </View>
+            <View style={styles.timeBox}>
+              <Text style={styles.timeLabel}>Punch Out</Text>
+              <Text style={[styles.timeVal, TYPOGRAPHY.tabular]}>
+                {punchOutTime ?? '—'}
+              </Text>
+            </View>
           </View>
-        </View>
 
-        <AppButton
-          title={punchedIn ? 'Punch Out' : 'Punch In'}
-          variant={punchedIn ? 'primary' : 'success'}
-          icon={punchedIn ? 'log-out-outline' : 'log-in-outline'}
-          onPress={handlePunchPress}
-          fullWidth
-        />
+          <AppButton
+            title={punchedIn ? 'Punch Out' : 'Punch In'}
+            variant={punchedIn ? 'primary' : 'success'}
+            icon={punchedIn ? 'log-out-outline' : 'log-in-outline'}
+            onPress={handlePunchPress}
+            fullWidth
+          />
 
-        <TouchableOpacity
-          activeOpacity={0.75}
-          style={styles.activityFooterRow}
-          onPress={() =>
-            showToast('0 breaks or store errands logged today.', 'info')
-          }
-        >
-          <Text style={styles.activityFooterText}>
-            Today&apos;s Activity · 0 breaks / errands
-          </Text>
-          <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
-        </TouchableOpacity>
-      </SurfaceCard>
+          <TouchableOpacity
+            activeOpacity={0.75}
+            style={styles.activityFooterRow}
+            onPress={() =>
+              showToast('0 breaks or store errands logged today.', 'info')
+            }
+          >
+            <Text style={styles.activityFooterText}>
+              Today&apos;s Activity · 0 breaks / errands
+            </Text>
+            <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+          </TouchableOpacity>
+        </SurfaceCard>
+      )}
 
       <View style={styles.sectionHeaderRow}>
         <Text style={styles.sectionHeading}>Fine &amp; Overtime</Text>
@@ -237,9 +279,11 @@ export default function AttendanceScreen() {
             <Ionicons name="shield-checkmark" size={18} color={COLORS.emerald} />
           </View>
           <View style={styles.menuRowContent}>
-            <Text style={styles.menuRowTitle}>My Requests</Text>
+            <Text style={styles.menuRowTitle}>
+              {isSuperAdmin ? 'Team Requests' : 'My Requests'}
+            </Text>
             <Text style={styles.menuRowSub}>
-              {pendingCount} Pending · Local demo
+              {pendingCount} Pending · Cloud Sync
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={17} color={COLORS.textMuted} />
@@ -282,28 +326,30 @@ export default function AttendanceScreen() {
         </TouchableOpacity>
       </SurfaceCard>
 
-      <SurfaceCard style={styles.breakCard}>
-        <Text style={styles.cardHeading}>Today&apos;s Break Usage</Text>
-        <View style={styles.breakRow}>
-          <View style={styles.breakRing}>
-            <Text style={[styles.breakRingText, TYPOGRAPHY.tabular]}>0%</Text>
-          </View>
-          <View style={styles.breakProgressWrap}>
-            <Text style={[styles.breakUsed, TYPOGRAPHY.tabular]}>
-              0 / 60 min used
-            </Text>
-            <View style={styles.progressTrack}>
-              <View style={styles.progressFill} />
+      {!isSuperAdmin && (
+        <SurfaceCard style={styles.breakCard}>
+          <Text style={styles.cardHeading}>Today&apos;s Break Usage</Text>
+          <View style={styles.breakRow}>
+            <View style={styles.breakRing}>
+              <Text style={[styles.breakRingText, TYPOGRAPHY.tabular]}>0%</Text>
+            </View>
+            <View style={styles.breakProgressWrap}>
+              <Text style={[styles.breakUsed, TYPOGRAPHY.tabular]}>
+                0 / 60 min used
+              </Text>
+              <View style={styles.progressTrack}>
+                <View style={styles.progressFill} />
+              </View>
+            </View>
+            <View style={styles.breakRemainBox}>
+              <Text style={[styles.breakRemainVal, TYPOGRAPHY.tabular]}>
+                60 min
+              </Text>
+              <Text style={styles.breakRemainSub}>Left</Text>
             </View>
           </View>
-          <View style={styles.breakRemainBox}>
-            <Text style={[styles.breakRemainVal, TYPOGRAPHY.tabular]}>
-              60 min
-            </Text>
-            <Text style={styles.breakRemainSub}>Left</Text>
-          </View>
-        </View>
-      </SurfaceCard>
+        </SurfaceCard>
+      )}
 
       <SurfaceCard variant="muted" style={styles.demoProfileBox}>
         <AppSelectTrigger
@@ -316,33 +362,35 @@ export default function AttendanceScreen() {
         </Text>
       </SurfaceCard>
 
-      <OptionSheet
-        visible={activeModal === 'late-punch'}
-        title="Late Punch In"
-        subtitle="Shift starts at 10:00. Your Punch In stays Pending until a manager accepts it."
-        onClose={() => setActiveModal(null)}
-        footer={
-          <AppButton
-            title="Send Punch Request"
-            variant="primary"
-            onPress={handleSendLateRequest}
-            fullWidth
+      {!isSuperAdmin && (
+        <OptionSheet
+          visible={activeModal === 'late-punch'}
+          title="Late Punch In"
+          subtitle="Shift starts at 10:00. Your Punch In stays Pending until a manager accepts it."
+          onClose={() => setActiveModal(null)}
+          footer={
+            <AppButton
+              title="Send Punch Request"
+              variant="primary"
+              onPress={handleSendLateRequest}
+              fullWidth
+            />
+          }
+        >
+          <AppInput
+            label="Reason"
+            required
+            value={lateReason}
+            onChangeText={setLateReason}
+            placeholder="Why are you late?"
+            containerStyle={styles.sheetInputGap}
           />
-        }
-      >
-        <AppInput
-          label="Reason"
-          required
-          value={lateReason}
-          onChangeText={setLateReason}
-          placeholder="Why are you late?"
-          containerStyle={styles.sheetInputGap}
-        />
-        <Text style={styles.modalFootnote}>
-          Time is recorded when the request reaches the server. Store presence
-          is not verified.
-        </Text>
-      </OptionSheet>
+          <Text style={styles.modalFootnote}>
+            Time is recorded when the request reaches the server. Store presence
+            is not verified.
+          </Text>
+        </OptionSheet>
+      )}
 
       <OptionSheet
         visible={activeModal === 'profile-picker'}
@@ -404,7 +452,8 @@ export default function AttendanceScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors, TYPOGRAPHY: ThemeTypography) =>
+  StyleSheet.create({
   shiftHeroCard: {
     gap: SPACING.md,
     marginBottom: SPACING.lg,

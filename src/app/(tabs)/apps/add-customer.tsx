@@ -15,7 +15,8 @@ import { AppInput, AppSelectTrigger } from '../../../components/AppInput';
 import { AppButton } from '../../../components/AppButton';
 import { OptionSheet } from '../../../components/OptionSheet';
 import { useAppState } from '../../../state/AppContext';
-import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../../theme/tokens';
+import { useTheme, useThemedStyles } from '../../../context/ThemeContext';
+import { RADII, SPACING, ThemeColors, ThemeTypography } from '../../../theme/tokens';
 
 const DOB_PRESETS = [
   '14 May 1995',
@@ -25,6 +26,8 @@ const DOB_PRESETS = [
 ];
 
 export default function AddCustomerScreen() {
+  const { colors: COLORS } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const { prefillPhone } = useLocalSearchParams<{ prefillPhone?: string }>();
   const { addCustomerProfile, showToast } = useAppState();
@@ -242,7 +245,8 @@ export default function AddCustomerScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors, TYPOGRAPHY: ThemeTypography) =>
+  StyleSheet.create({
   formCard: {
     marginBottom: SPACING.lg,
   },

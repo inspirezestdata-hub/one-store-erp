@@ -10,7 +10,8 @@ import {
   ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADII, SPACING } from '../theme/tokens';
+import { useTheme, useThemedStyles } from '../context/ThemeContext';
+import { RADII, SPACING, ThemeColors } from '../theme/tokens';
 
 interface AppInputProps extends Omit<TextInputProps, 'style'> {
   label?: string;
@@ -23,6 +24,88 @@ interface AppInputProps extends Omit<TextInputProps, 'style'> {
   inputStyle?: StyleProp<ViewStyle>;
   disabled?: boolean;
 }
+
+const createStyles = (COLORS: ThemeColors) =>
+  StyleSheet.create({
+    wrap: {
+      marginBottom: SPACING.md,
+    },
+    label: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: COLORS.textPrimary,
+      marginBottom: 6,
+    },
+    req: {
+      color: COLORS.red,
+    },
+    fieldRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.sm,
+      backgroundColor: COLORS.fieldBg,
+      borderRadius: RADII.md,
+      paddingHorizontal: SPACING.md,
+      minHeight: 46,
+    },
+    fieldMultiline: {
+      alignItems: 'flex-start',
+      paddingVertical: 10,
+      minHeight: 84,
+    },
+    fieldDisabled: {
+      backgroundColor: COLORS.surfaceMuted,
+      opacity: 0.78,
+    },
+    input: {
+      flex: 1,
+      fontSize: 14,
+      fontWeight: '500',
+      color: COLORS.textPrimary,
+      paddingVertical: 0,
+    },
+    inputMultiline: {
+      textAlignVertical: 'top',
+      minHeight: 64,
+    },
+    textDisabled: {
+      color: COLORS.textSecondary,
+    },
+    rightSlot: {
+      marginLeft: 4,
+    },
+    helperText: {
+      fontSize: 12,
+      color: COLORS.textMuted,
+      marginTop: 5,
+      lineHeight: 16,
+    },
+    errorText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: COLORS.redText,
+      marginTop: 5,
+    },
+    selectBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: COLORS.fieldBg,
+      borderWidth: 1,
+      borderColor: COLORS.borderStrong,
+      borderTopColor: COLORS.glassRimTop,
+      borderRadius: RADII.md,
+      paddingHorizontal: SPACING.md,
+      minHeight: 46,
+      gap: SPACING.sm,
+    },
+    selectText: {
+      flex: 1,
+      fontSize: 14,
+      fontWeight: '600',
+      color: COLORS.textPrimary,
+    },
+  });
 
 export function AppInput({
   label,
@@ -40,12 +123,14 @@ export function AppInput({
   ...rest
 }: AppInputProps) {
   const [focused, setFocused] = useState(false);
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const borderColor = error
-    ? COLORS.red
+    ? colors.red
     : focused
-      ? COLORS.blue
-      : COLORS.borderStrong;
+      ? colors.blue
+      : colors.borderStrong;
 
   return (
     <View style={[styles.wrap, containerStyle]}>
@@ -69,14 +154,14 @@ export function AppInput({
           <Ionicons
             name={leftIcon}
             size={18}
-            color={focused ? COLORS.blue : COLORS.textMuted}
+            color={focused ? colors.blue : colors.textMuted}
           />
         ) : null}
         <TextInput
           {...rest}
           editable={!disabled && rest.editable !== false}
           multiline={multiline}
-          placeholderTextColor={COLORS.textMuted}
+          placeholderTextColor={colors.textMuted}
           onFocus={(e) => {
             setFocused(true);
             onFocus?.(e);
@@ -120,7 +205,10 @@ export function AppSelectTrigger({
   onPress,
   containerStyle,
 }: SelectTriggerProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const hasValue = Boolean(value && value.trim().length > 0);
+
   return (
     <View style={[styles.wrap, containerStyle]}>
       {label ? (
@@ -137,94 +225,14 @@ export function AppSelectTrigger({
         <Text
           style={[
             styles.selectText,
-            !hasValue && { color: COLORS.textMuted, fontWeight: '500' },
+            !hasValue && { color: colors.textMuted, fontWeight: '500' },
           ]}
           numberOfLines={1}
         >
           {hasValue ? value : placeholder ?? 'Choose an option'}
         </Text>
-        <Ionicons name="chevron-down" size={16} color={COLORS.textSecondary} />
+        <Ionicons name="chevron-down" size={16} color={colors.textSecondary} />
       </TouchableOpacity>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  wrap: {
-    marginBottom: SPACING.md,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
-    marginBottom: 6,
-  },
-  req: {
-    color: COLORS.red,
-  },
-  fieldRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    backgroundColor: COLORS.fieldBg,
-    borderRadius: RADII.md,
-    paddingHorizontal: SPACING.md,
-    minHeight: 46,
-  },
-  fieldMultiline: {
-    alignItems: 'flex-start',
-    paddingVertical: 10,
-    minHeight: 84,
-  },
-  fieldDisabled: {
-    backgroundColor: COLORS.surfaceMuted,
-    opacity: 0.78,
-  },
-  input: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '500',
-    color: COLORS.textPrimary,
-    paddingVertical: 0,
-  },
-  inputMultiline: {
-    textAlignVertical: 'top',
-    minHeight: 64,
-  },
-  textDisabled: {
-    color: COLORS.textSecondary,
-  },
-  rightSlot: {
-    marginLeft: 4,
-  },
-  helperText: {
-    fontSize: 12,
-    color: COLORS.textMuted,
-    marginTop: 5,
-    lineHeight: 16,
-  },
-  errorText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.redText,
-    marginTop: 5,
-  },
-  selectBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: COLORS.fieldBg,
-    borderWidth: 1,
-    borderColor: COLORS.borderStrong,
-    borderRadius: RADII.md,
-    paddingHorizontal: SPACING.md,
-    minHeight: 46,
-    gap: SPACING.sm,
-  },
-  selectText: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
-  },
-});

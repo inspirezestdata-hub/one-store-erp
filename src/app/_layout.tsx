@@ -5,51 +5,56 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider } from '../state/AppContext';
 import { AuthProvider, useAuth } from '../context/AuthContext';
+import { ThemeProvider, useTheme } from '../context/ThemeContext';
 import { ActionSheetModal } from '../components/ActionSheetModal';
 import { ToastBanner } from '../components/ToastBanner';
-import { COLORS } from '../theme/tokens';
 
 function RootNavigator() {
   const { user, authLoading } = useAuth();
+  const { colors, isDark } = useTheme();
 
   if (authLoading) {
     return (
-      <View style={styles.splash}>
-        <ActivityIndicator size="large" color={COLORS.blue} />
+      <View style={[styles.splash, { backgroundColor: colors.canvas }]}>
+        <ActivityIndicator size="large" color={colors.blue} />
       </View>
     );
   }
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={!user}>
-        <Stack.Screen name="login" />
-      </Stack.Protected>
-      <Stack.Protected guard={!!user}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen
-          name="scan"
-          options={{
-            presentation: 'fullScreenModal',
-            animation: 'slide_from_bottom',
-          }}
-        />
-      </Stack.Protected>
-    </Stack>
+    <>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Protected guard={!user}>
+          <Stack.Screen name="login" />
+        </Stack.Protected>
+        <Stack.Protected guard={!!user}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen
+            name="scan"
+            options={{
+              presentation: 'fullScreenModal',
+              animation: 'slide_from_bottom',
+            }}
+          />
+        </Stack.Protected>
+      </Stack>
+    </>
   );
 }
 
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <AppProvider>
+      <ThemeProvider>
         <AuthProvider>
-          <StatusBar style="dark" />
-          <RootNavigator />
-          <ActionSheetModal />
-          <ToastBanner />
+          <AppProvider>
+            <RootNavigator />
+            <ActionSheetModal />
+            <ToastBanner />
+          </AppProvider>
         </AuthProvider>
-      </AppProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }
@@ -57,7 +62,6 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   splash: {
     flex: 1,
-    backgroundColor: COLORS.canvas,
     alignItems: 'center',
     justifyContent: 'center',
   },

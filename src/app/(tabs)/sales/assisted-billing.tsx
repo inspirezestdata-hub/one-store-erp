@@ -1,9 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { ComponentRef, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,8 +13,10 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { BlurTargetView, BlurView } from 'expo-blur';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
+import { GlassChrome } from '../../../components/GlassChrome';
 import { ScreenBackground } from '../../../components/ScreenBackground';
 import { TopHeader } from '../../../components/TopHeader';
 import { PageHeader } from '../../../components/PageHeader';
@@ -24,11 +27,12 @@ import {
   ExchangeDevice,
   ProductItem,
   SAMPLE_ADDONS,
-  SAMPLE_CUSTOMERS,
-  SAMPLE_PRODUCTS,
 } from '../../../data/mockData';
+import { useAuth } from '../../../context/AuthContext';
 import { useAppState } from '../../../state/AppContext';
-import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../../theme/tokens';
+import { usePullToRefresh } from '../../../hooks/usePullToRefresh';
+import { useTheme, useThemedStyles } from '../../../context/ThemeContext';
+import { RADII, SPACING, ThemeColors, ThemeTypography } from '../../../theme/tokens';
 
 interface BillingProductLine {
   product: ProductItem;
@@ -47,8 +51,34 @@ type LocalModal =
   | null;
 
 export default function AssistedBillingScreen() {
+  const { colors: COLORS } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
-  const { saveDraft, addBillingRequest, openModal } = useAppState();
+  const scrollBlurRef = useRef<ComponentRef<typeof View> | null>(null);
+  const { controlProps } = usePullToRefresh();
+  const { staffProfile } = useAuth();
+  const {
+    saveDraft,
+    addBillingRequest,
+    openModal,
+    storeProducts,
+    customerProfiles,
+    addCustomerProfile,
+  } = useAppState();
+
+  const liveCustomers = useMemo<CustomerRecord[]>(
+    () =>
+      customerProfiles.map((c) => ({
+        id: c.id,
+        name: c.name,
+        mobile: c.mobile,
+        tier:
+          c.confirmedSales > 0
+            ? `${c.confirmedSales} confirmed bill(s)`
+            : c.place || 'Store Customer',
+      })),
+    [customerProfiles]
+  );
 
   const [mobileInput, setMobileInput] = useState('');
   const [selectedCustomer, setSelectedCustomer] =
@@ -78,7 +108,9 @@ export default function AssistedBillingScreen() {
   const handleMobileChange = (text: string) => {
     const digits = text.replace(/\D/g, '').slice(0, 10);
     setMobileInput(digits);
-    const match = SAMPLE_CUSTOMERS.find((c) => c.mobile === digits);
+    const match = liveCustomers.find(
+      (c) => c.mobile.replace(/\D/g, '').slice(-10) === digits
+    );
     setSelectedCustomer(match ?? null);
   };
 
@@ -154,11 +186,16 @@ export default function AssistedBillingScreen() {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
       () => {}
     );
-    setMobileInput(SAMPLE_CUSTOMERS[0].mobile);
-    setSelectedCustomer(SAMPLE_CUSTOMERS[0]);
-    setProducts([
-      { product: SAMPLE_PRODUCTS[0], quantity: 1, productDiscount: 4000 },
-    ]);
+    const firstCustomer = liveCustomers[0] ?? null;
+    if (firstCustomer) {
+      setMobileInput(firstCustomer.mobile);
+      setSelectedCustomer(firstCustomer);
+    }
+    if (storeProducts[0]) {
+      setProducts([
+        { product: storeProducts[0], quantity: 1, productDiscount: 4000 },
+      ]);
+    }
     setAddons([SAMPLE_ADDONS[1], SAMPLE_ADDONS[2]]);
     setDiscountType('amount');
     setDiscountValue('1000');
@@ -213,27 +250,31 @@ export default function AssistedBillingScreen() {
 
   const filteredProducts = useMemo(() => {
     const q = productSearch.trim().toLowerCase();
-    if (!q) return SAMPLE_PRODUCTS;
-    return SAMPLE_PRODUCTS.filter(
+    if (!q) return storeProducts;
+    return storeProducts.filter(
       (p) =>
         p.name.toLowerCase().includes(q) ||
         p.sku.toLowerCase().includes(q) ||
         p.imei.includes(q)
     );
-  }, [productSearch]);
+  }, [productSearch, storeProducts]);
 
   return (
     <ScreenBackground>
-      <TopHeader />
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
+      <TopHeader blurTarget={scrollBlurRef} />
+      <BlurTargetView ref={scrollBlurRef} style={styles.scroll}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          alwaysBounceVertical
+          overScrollMode="always"
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={<RefreshControl {...controlProps} />}
+        >
         <PageHeader
           title="Assisted Billing"
-          subtitle="One Store · Kottarakkara · Local demo"
+          subtitle={`${staffProfile?.branchName ?? 'One Store'} · Cloud Sync`}
           rightElement={
             <TouchableOpacity
               activeOpacity={0.8}
@@ -687,6 +728,7 @@ export default function AssistedBillingScreen() {
           </TouchableOpacity>
         </View>
       </ScrollView>
+      </BlurTargetView>
 
       {/* Local Interactive Bottom Sheet Modal */}
       <Modal
@@ -699,12 +741,18 @@ export default function AssistedBillingScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.modalBackdrop}
         >
+          <BlurView
+            intensity={22}
+            tint="dark"
+            style={StyleSheet.absoluteFill}
+          />
           <TouchableOpacity
             style={{ flex: 1 }}
             activeOpacity={1}
             onPress={() => setLocalModal(null)}
           />
           <View style={styles.modalSheet}>
+            <GlassChrome intensity={74} tintColor={COLORS.glassSheetBg} />
             <View style={styles.modalGrabberRow}>
               <View style={styles.modalGrabber} />
               <TouchableOpacity
@@ -725,7 +773,7 @@ export default function AssistedBillingScreen() {
                   <Text style={styles.modalHeading}>
                     Select or Add Customer
                   </Text>
-                  {SAMPLE_CUSTOMERS.map((cust) => (
+                  {liveCustomers.map((cust) => (
                     <TouchableOpacity
                       key={cust.id}
                       style={styles.modalOptionCard}
@@ -760,11 +808,16 @@ export default function AssistedBillingScreen() {
                     style={styles.modalPrimaryBtn}
                     onPress={() => {
                       if (!newCustomerName.trim()) return;
-                      const created: CustomerRecord = {
-                        id: `c-${Date.now()}`,
+                      const cleanMobile = mobileInput.trim() || '9000000000';
+                      const savedProfile = addCustomerProfile({
                         name: newCustomerName.trim(),
-                        mobile: mobileInput || '9000000000',
-                        tier: 'New Customer',
+                        mobile: cleanMobile,
+                      });
+                      const created: CustomerRecord = {
+                        id: savedProfile.id,
+                        name: savedProfile.name,
+                        mobile: savedProfile.mobile,
+                        tier: 'Store Customer',
                       };
                       setSelectedCustomer(created);
                       setMobileInput(created.mobile);
@@ -993,14 +1046,15 @@ export default function AssistedBillingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors, TYPOGRAPHY: ThemeTypography) =>
+  StyleSheet.create({
   scroll: {
     flex: 1,
   },
   scrollContent: {
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.md,
-    paddingBottom: 112,
+    paddingBottom: 120,
     gap: SPACING.md,
   },
   scanHeaderBtn: {
@@ -1340,10 +1394,10 @@ const styles = StyleSheet.create({
   modalBackdrop: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    backgroundColor: COLORS.glassBackdrop,
   },
   modalSheet: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: 'transparent',
     borderTopLeftRadius: RADII.xl,
     borderTopRightRadius: RADII.xl,
     paddingHorizontal: SPACING.xl,
@@ -1352,6 +1406,8 @@ const styles = StyleSheet.create({
     maxHeight: '78%',
     borderTopWidth: 1,
     borderColor: COLORS.border,
+    borderTopColor: COLORS.glassRimTop,
+    overflow: 'hidden',
   },
   modalGrabberRow: {
     alignItems: 'center',
@@ -1361,7 +1417,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#CBD5E1',
+    backgroundColor: COLORS.borderStrong,
   },
   modalCloseBtn: {
     position: 'absolute',
@@ -1386,9 +1442,9 @@ const styles = StyleSheet.create({
   modalInput: {
     height: 46,
     borderRadius: RADII.md,
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.fieldBg,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: COLORS.borderStrong,
     paddingHorizontal: SPACING.md + 2,
     fontSize: 14,
     color: COLORS.textPrimary,
@@ -1399,9 +1455,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     padding: SPACING.md + 2,
     borderRadius: RADII.md,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: COLORS.border,
   },
   modalOptionTitle: {
     fontSize: 14.5,
@@ -1434,9 +1490,9 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 10,
     borderRadius: RADII.sm,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: COLORS.borderStrong,
     alignItems: 'center',
   },
   chipBtnActive: {

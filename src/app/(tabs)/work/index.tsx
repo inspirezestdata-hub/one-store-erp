@@ -16,12 +16,15 @@ import { PageHeader } from '../../../components/PageHeader';
 import { SurfaceCard } from '../../../components/SurfaceCard';
 import { WorkItem } from '../../../data/mockData';
 import { useAppState } from '../../../state/AppContext';
-import { COLORS, RADII, SHADOWS, SPACING, TYPOGRAPHY } from '../../../theme/tokens';
+import { useTheme, useThemedStyles } from '../../../context/ThemeContext';
+import { RADII, SHADOWS, SPACING, ThemeColors, ThemeTypography } from '../../../theme/tokens';
 
 type CategoryTab = 'all' | 'task' | 'follow-up' | 'reminder';
 type StatusFilter = 'today' | 'overdue' | 'upcoming' | 'completed';
 
 export default function MyWorkScreen() {
+  const { colors: COLORS, typography: TYPOGRAPHY } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const { workItems, markWorkDone, openModal } = useAppState();
   const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
@@ -499,7 +502,8 @@ export default function MyWorkScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors, TYPOGRAPHY: ThemeTypography) =>
+  StyleSheet.create({
   scrollContent: {
     gap: SPACING.md,
   },
@@ -637,9 +641,9 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 13,
     borderRadius: RADII.pill,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: COLORS.surfaceMuted,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: COLORS.border,
   },
   categoryChipActive: {
     backgroundColor: COLORS.blue,

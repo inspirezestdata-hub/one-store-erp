@@ -11,11 +11,14 @@ import { SALES_MENU_ITEMS } from '../../../data/mockData';
 import { isToolPermitted } from '../../../constants/permissions';
 import { useAuth } from '../../../context/AuthContext';
 import { useAppState } from '../../../state/AppContext';
-import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../../theme/tokens';
+import { useTheme, useThemedStyles } from '../../../context/ThemeContext';
+import { RADII, SPACING, ThemeColors, ThemeTypography } from '../../../theme/tokens';
 
 const PIPELINE_STEPS = ['Scan', 'Product', 'Cart', 'Customer', 'Payment'];
 
 export default function SalesScreen() {
+  const { colors: COLORS, typography: TYPOGRAPHY } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const { hasFeature } = useAuth();
   const { cartTotal, cart, openModal } = useAppState();
@@ -228,7 +231,8 @@ export default function SalesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors, TYPOGRAPHY: ThemeTypography) =>
+  StyleSheet.create({
   scrollContent: {
     gap: SPACING.md + 2,
   },

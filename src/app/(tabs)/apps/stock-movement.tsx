@@ -15,14 +15,23 @@ import { StatusBadge } from '../../../components/StatusBadge';
 import { AppButton } from '../../../components/AppButton';
 import { AppInput, AppSelectTrigger } from '../../../components/AppInput';
 import { OptionSheet } from '../../../components/OptionSheet';
-import { TRANSPORT_STORE_OPTIONS } from '../../../data/mockData';
+import { useAuth } from '../../../context/AuthContext';
 import { useAppState } from '../../../state/AppContext';
-import { COLORS, RADII, SHADOWS, SPACING, TYPOGRAPHY } from '../../../theme/tokens';
+import { useTheme, useThemedStyles } from '../../../context/ThemeContext';
+import {
+  formatBranchAddress,
+  getBranchCoordinates,
+  openCoordinatesInMaps,
+} from '../../../utils/branchLocation';
+import { RADII, SHADOWS, SPACING, ThemeColors, ThemeTypography } from '../../../theme/tokens';
 
 type MovementTab = 'private-bus' | 'staff-delivery' | 'courier';
 
 export default function StockMovementScreen() {
+  const { colors: COLORS, typography: TYPOGRAPHY } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
+  const { branches, branchNames, staffProfile } = useAuth();
   const {
     busDispatches,
     staffDeliveries,
@@ -32,13 +41,19 @@ export default function StockMovementScreen() {
   } = useAppState();
 
   const [activeTab, setActiveTab] = useState<MovementTab>('private-bus');
-  const [previewStore, setPreviewStore] = useState('IQ Store · Kollam');
+  const [previewStore, setPreviewStore] = useState(
+    staffProfile?.branchName ?? branchNames[0] ?? 'IQ Store · Kollam'
+  );
   const [showStoreModal, setShowStoreModal] = useState(false);
 
   const [showCourierModal, setShowCourierModal] = useState(false);
   const [courierPartner, setCourierPartner] = useState('DTDC Express');
   const [courierAwb, setCourierAwb] = useState('');
-  const [courierDest, setCourierDest] = useState('One Store · Kottarakkara');
+  const [courierDest, setCourierDest] = useState(
+    branchNames.find((b) => b !== previewStore) ??
+      branchNames[0] ??
+      'One Store · Kottarakkara'
+  );
   const [courierPackages, setCourierPackages] = useState('2');
 
   const storeBusDispatches = useMemo(
@@ -113,6 +128,10 @@ export default function StockMovementScreen() {
       : activeTab === 'staff-delivery'
         ? 'New Staff Delivery'
         : 'New Courier';
+
+  const selectedPreviewBranch = branches.find((b) => b.name === previewStore);
+  const previewBranchAddress = formatBranchAddress(selectedPreviewBranch);
+  const previewBranchCoords = getBranchCoordinates(selectedPreviewBranch);
 
   return (
     <AppScreen>
@@ -197,7 +216,7 @@ export default function StockMovementScreen() {
       <SurfaceCard style={styles.hubCard}>
         <View style={styles.hubTopRow}>
           <Text style={styles.hubTitle}>{modeTitle}</Text>
-          <StatusBadge label="Local demo" tone="purple" />
+          <StatusBadge label="Cloud Sync" tone="purple" />
         </View>
 
         <AppButton
@@ -303,13 +322,43 @@ export default function StockMovementScreen() {
           }}
           containerStyle={styles.previewSelect}
         />
+
+        {(previewBranchAddress ||
+          previewBranchCoords ||
+          selectedPreviewBranch?.phone) && (
+          <View style={styles.branchMetaBar}>
+            {previewBranchAddress ? (
+              <Text style={styles.recordMeta}>{previewBranchAddress}</Text>
+            ) : null}
+            {selectedPreviewBranch?.phone ? (
+              <Text style={styles.recordMeta}>
+                Phone: {selectedPreviewBranch.phone}
+              </Text>
+            ) : null}
+            {previewBranchCoords ? (
+              <TouchableOpacity
+                onPress={() =>
+                  openCoordinatesInMaps(
+                    previewBranchCoords.latitude,
+                    previewBranchCoords.longitude,
+                    selectedPreviewBranch?.name
+                  )
+                }
+              >
+                <Text style={styles.mapLinkText}>
+                  Open Pinned Branch Location →
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        )}
       </SurfaceCard>
 
       <OptionSheet
         visible={showStoreModal}
         title="Choose Store"
         subtitle="Preview stock movement records by branch"
-        options={TRANSPORT_STORE_OPTIONS.map((store) => ({
+        options={branchNames.map((store) => ({
           value: store,
           label: store,
         }))}
@@ -372,7 +421,8 @@ export default function StockMovementScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors, TYPOGRAPHY: ThemeTypography) =>
+  StyleSheet.create({
   tabsRow: {
     flexDirection: 'row',
     gap: SPACING.sm,
@@ -459,6 +509,19 @@ const styles = StyleSheet.create({
   },
   previewSelect: {
     marginTop: SPACING.xs,
+  },
+  branchMetaBar: {
+    marginTop: SPACING.sm,
+    paddingTop: SPACING.sm,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    gap: 3,
+  },
+  mapLinkText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: COLORS.blue,
+    marginTop: 2,
   },
   sheetInputGap: {
     marginBottom: SPACING.md,

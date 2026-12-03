@@ -36,6 +36,14 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // One-time operational demo data seed marker
+    match /system/seed {
+      allow get: if isActiveUser();
+      allow create: if isActiveUser()
+        && !exists(/databases/$(database)/documents/system/seed);
+      allow update, delete: if false;
+    }
+
     // User profiles: Super Admin creates/controls Admin & Staff profiles
     match /users/{userId} {
       allow read: if isSignedIn()
@@ -55,6 +63,12 @@ service cloud.firestore {
     match /subRoles/{subRoleId} {
       allow read: if isActiveUser();
       allow write: if isSuperAdmin();
+    }
+
+    // Store branches created & renamed by Admin (Branch Manager) or Super Admin (Owner)
+    match /branches/{branchId} {
+      allow read: if isActiveUser();
+      allow write: if isAdminOrOwner();
     }
 
     // Attendance approval requests (Admin & Super Admin can approve/reject)

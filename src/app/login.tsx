@@ -19,12 +19,14 @@ import {
   useAuth,
 } from '../context/AuthContext';
 import { useAppState } from '../state/AppContext';
-import { TRANSPORT_STORE_OPTIONS } from '../data/mockData';
-import { COLORS, RADII, SHADOWS, SPACING, TYPOGRAPHY } from '../theme/tokens';
+import { useTheme, useThemedStyles } from '../context/ThemeContext';
+import { RADII, SHADOWS, SPACING, ThemeColors, ThemeTypography } from '../theme/tokens';
 
 type AuthMode = 'signin' | 'owner-setup';
 
 export default function LoginScreen() {
+  const { colors: COLORS, isDark, toggleTheme } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const {
     signIn,
     bootstrapSuperAdmin,
@@ -32,6 +34,7 @@ export default function LoginScreen() {
     isBootstrapInitialized,
     accountNotice,
     clearAccountNotice,
+    branchNames,
   } = useAuth();
   const { showToast } = useAppState();
 
@@ -43,7 +46,9 @@ export default function LoginScreen() {
   const [showPassword, setShowPassword] = useState(false);
 
   const [ownerName, setOwnerName] = useState('');
-  const [branchName, setBranchName] = useState(TRANSPORT_STORE_OPTIONS[0]);
+  const [branchName, setBranchName] = useState(
+    branchNames[0] ?? 'One Store · Kottarakkara'
+  );
   const [showBranchSheet, setShowBranchSheet] = useState(false);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -132,6 +137,26 @@ export default function LoginScreen() {
       hideTabSpacer
       contentContainerStyle={styles.scrollContainer}
     >
+      <View style={styles.themeToggleRow}>
+        <TouchableOpacity
+          activeOpacity={0.8}
+          style={styles.themePill}
+          onPress={() => {
+            Haptics.selectionAsync().catch(() => {});
+            toggleTheme();
+          }}
+        >
+          <Ionicons
+            name={isDark ? 'sunny-outline' : 'moon-outline'}
+            size={15}
+            color={isDark ? COLORS.amber : COLORS.blue}
+          />
+          <Text style={styles.themePillText}>
+            {isDark ? 'Light Mode' : 'Dark Mode'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
       <View style={styles.brandBlock}>
         <View style={styles.brandMark}>
           <Ionicons name="storefront" size={26} color="#FFFFFF" />
@@ -289,7 +314,7 @@ export default function LoginScreen() {
       <OptionSheet
         visible={showBranchSheet}
         title="Main Branch"
-        options={TRANSPORT_STORE_OPTIONS.map((b) => ({ value: b, label: b }))}
+        options={branchNames.map((b) => ({ value: b, label: b }))}
         selectedValue={branchName}
         onSelect={(b) => {
           setBranchName(b);
@@ -301,12 +326,35 @@ export default function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors, TYPOGRAPHY: ThemeTypography) =>
+  StyleSheet.create({
   scrollContainer: {
     flexGrow: 1,
     justifyContent: 'center',
     paddingTop: SPACING.xxl,
     paddingBottom: SPACING.xxl,
+  },
+  themeToggleRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginBottom: SPACING.md,
+  },
+  themePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: RADII.pill,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderTopColor: COLORS.glassRimTop,
+  },
+  themePillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
   },
   brandBlock: {
     alignItems: 'center',

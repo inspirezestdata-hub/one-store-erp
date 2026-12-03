@@ -17,7 +17,8 @@ import { StatusBadge } from '../../../components/StatusBadge';
 import { AppButton } from '../../../components/AppButton';
 import { OptionSheet } from '../../../components/OptionSheet';
 import { useAppState } from '../../../state/AppContext';
-import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../../theme/tokens';
+import { useTheme, useThemedStyles } from '../../../context/ThemeContext';
+import { RADII, SPACING, ThemeColors, ThemeTypography } from '../../../theme/tokens';
 
 const SAMPLE_INVOICE_LINES = [
   { line: 'Sample order line 1', qty: 'Qty 1' },
@@ -27,6 +28,8 @@ const SAMPLE_INVOICE_LINES = [
 ];
 
 export default function DeliveryTrackingScreen() {
+  const { colors: COLORS, typography: TYPOGRAPHY } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { staffDeliveries, updateStaffDeliveryGps, showToast } = useAppState();
   const [showPhotoModal, setShowPhotoModal] = useState(false);
@@ -129,7 +132,8 @@ export default function DeliveryTrackingScreen() {
         </View>
 
         <Text style={styles.demoNote}>
-          Local demonstration · No live map or traffic.
+          Synced with Cloud Firestore · Status and GPS progress update across
+          store devices.
         </Text>
       </SurfaceCard>
 
@@ -285,7 +289,8 @@ export default function DeliveryTrackingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: ThemeColors, TYPOGRAPHY: ThemeTypography) =>
+  StyleSheet.create({
   emptyTitle: {
     ...TYPOGRAPHY.cardTitle,
     color: COLORS.textPrimary,
