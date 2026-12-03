@@ -1,0 +1,120 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc(uid) {
+      return get(/databases/$(database)/documents/users/$(uid));
+    }
+
+    function isActiveUser() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && userDoc(request.auth.uid).data.active != false;
+    }
+
+    function isSuperAdmin() {
+      return isActiveUser()
+        && userDoc(request.auth.uid).data.role == 'super_admin';
+    }
+
+    function isAdminOrOwner() {
+      return isActiveUser()
+        && userDoc(request.auth.uid).data.role in ['super_admin', 'admin'];
+    }
+
+    // One-time bootstrap marker to lock Super Admin (Owner) creation once initialized
+    match /system/bootstrap {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isSignedIn()
+        && !exists(/databases/$(database)/documents/system/bootstrap)
+        && request.resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // User profiles: Super Admin creates/controls Admin & Staff profiles
+    match /users/{userId} {
+      allow read: if isSignedIn()
+        && (request.auth.uid == userId || isAdminOrOwner());
+      allow create: if isSuperAdmin()
+        || (
+          isSignedIn()
+          && request.auth.uid == userId
+          && !exists(/databases/$(database)/documents/system/bootstrap)
+          && request.resource.data.role == 'super_admin'
+          && request.resource.data.uid == userId
+        );
+      allow update, delete: if isSuperAdmin();
+    }
+
+    // Staff sub-roles & feature permissions managed by Super Admin
+    match /subRoles/{subRoleId} {
+      allow read: if isActiveUser();
+      allow write: if isSuperAdmin();
+    }
+
+    // Attendance approval requests (Admin & Super Admin can approve/reject)
+    match /attendanceRequests/{reqId} {
+      allow read: if isActiveUser();
+      allow create: if isActiveUser();
+      allow update: if isAdminOrOwner()
+        || (isActiveUser() && resource.data.uid == request.auth.uid);
+      allow delete: if isAdminOrOwner();
+    }
+
+    // Core retail operations collections scoped to active authenticated store accounts
+    match /customers/{docId} {
+      allow read, write: if isActiveUser();
+    }
+    match /enquiries/{docId} {
+      allow read, write: if isActiveUser();
+    }
+    match /workItems/{docId} {
+      allow read, write: if isActiveUser();
+    }
+    match /products/{docId} {
+      allow read, write: if isActiveUser();
+    }
+    match /billingRequests/{docId} {
+      allow read, write: if isActiveUser();
+    }
+    match /stockRequests/{docId} {
+      allow read, write: if isActiveUser();
+    }
+    match /attendanceLogs/{docId} {
+      allow read, write: if isActiveUser();
+    }
+    match /usedPhoneIntakes/{docId} {
+      allow read, write: if isActiveUser();
+    }
+    match /serviceJobs/{docId} {
+      allow read, write: if isActiveUser();
+    }
+    match /busDispatches/{docId} {
+      allow read, write: if isActiveUser();
+    }
+    match /staffDeliveries/{docId} {
+      allow read, write: if isActiveUser();
+    }
+    match /courierDispatches/{docId} {
+      allow read, write: if isActiveUser();
+    }
+    match /drafts/{docId} {
+      allow read, write: if isActiveUser();
+    }
+    match /notifications/{docId} {
+      allow read, write: if isActiveUser();
+    }
+    match /messages/{docId} {
+      allow read, write: if isActiveUser();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

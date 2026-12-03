@@ -1,25 +1,58 @@
 {
   "expo": {
-    "name": "onestore",
+    "name": "One Store",
     "slug": "onestore",
+    "scheme": "onestore",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.myonestore.app"
     },
     "android": {
+      "package": "com.myonestore.app",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow One Store to access your camera for Smart Scan."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow One Store to select QR photos from your gallery."
+        }
+      ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "ecdb97d7-974f-4fa9-8ed6-e858ed4c93ea"
+      }
+    },
+    "owner": "thanzeer"
   }
 }
